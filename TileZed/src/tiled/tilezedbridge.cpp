@@ -2,6 +2,7 @@
 
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
+#include "pathsbridge.h"
 
 #include "documentmanager.h"
 #include "luatiled.h"
@@ -560,6 +561,7 @@ PzBridge::Server *startTileZedBridge(MainWindow *window)
         return o;
     });
     registerMethods(server);
+    PzBridge::registerPathMethods(server);
     if (!server->start())
         return server;
     Dock *dock = new Dock(server, window);

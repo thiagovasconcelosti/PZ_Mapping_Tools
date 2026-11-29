@@ -88,6 +88,27 @@ FirstLaunchDialog::FirstLaunchDialog(QWidget *parent)
 
 bool FirstLaunchDialog::ensureSharedPaths(QWidget *parent)
 {
+    // Unattended setup: PZTOOLS_CONFIG_DIR / PZTOOLS_TILES_DIR override the
+    // shared paths, so scripts and remote clients never need the dialog.
+    const QString envConfiguration = QString::fromLocal8Bit(
+                qgetenv("PZTOOLS_CONFIG_DIR")).trimmed();
+    if (!envConfiguration.isEmpty()) {
+        if (PortableSettings::isConfigurationPath(envConfiguration))
+            PortableSettings::setSharedConfigurationPath(envConfiguration);
+        else
+            qWarning().noquote() << "PZTOOLS_CONFIG_DIR is not a valid configuration directory:"
+                                 << QDir::toNativeSeparators(envConfiguration);
+    }
+    const QString envTiles = QString::fromLocal8Bit(
+                qgetenv("PZTOOLS_TILES_DIR")).trimmed();
+    if (!envTiles.isEmpty()) {
+        if (PortableSettings::isTilesPath(envTiles))
+            PortableSettings::setSharedTilesPath(envTiles);
+        else
+            qWarning().noquote() << "PZTOOLS_TILES_DIR is not a valid Tiles directory:"
+                                 << QDir::toNativeSeparators(envTiles);
+    }
+
     const QString configuration =
             PortableSettings::sharedConfigurationPath();
     const QString tiles = PortableSettings::sharedTilesPath();
@@ -101,6 +122,10 @@ bool FirstLaunchDialog::ensureSharedPaths(QWidget *parent)
             << "configuration valid="
             << PortableSettings::isConfigurationPath(configuration)
             << "Tiles valid=" << PortableSettings::isTilesPath(tiles);
+    if (qEnvironmentVariableIntValue("PZTOOLS_NO_SETUP_DIALOG") != 0) {
+        qWarning().noquote() << "PZTOOLS_NO_SETUP_DIALOG set: starting without valid shared paths";
+        return true;
+    }
     return configureSharedPaths(parent);
 }
 

@@ -1,6 +1,6 @@
 # Builds WorldEd, TileZed and BuildingEd and assembles the portable package.
 # Output: <repo>\..\..\work\PZTools-build and ...\PZTools-portable unless -Out is given.
-param([string]$Out)
+param([string]$Out, [string]$Tiles)
 $ErrorActionPreference = 'Stop'
 $Source = Split-Path -Parent $PSScriptRoot
 if (-not $Out) { $Out = Join-Path (Split-Path -Parent (Split-Path -Parent $Source)) 'work' }
@@ -51,6 +51,32 @@ $deployArgs = @{
 }
 $deployArgs.OpenSslDirectory = $sslDir
 & (Join-Path $Source 'tools\Deploy-WindowsPortableRuntime.ps1') @deployArgs
+
+# Pre-fill the shared Tiles path so the editors open without the setup dialog.
+$realPortable = if ($substDrive) { $Portable.Replace($substDrive, $root) } else { $Portable }
+$ini = Join-Path $realPortable 'settings\PZTools.ini'
+if (-not $Tiles) { $Tiles = $env:PZTOOLS_TILES_DIR }
+if (-not $Tiles) {
+    # Any folder holding the vanilla tile sheets (e.g. floors_exterior_street_01.png).
+    $hit = Get-ChildItem -Path $root -Recurse -Depth 6 -Filter 'floors_exterior_street_01.png' -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notlike "$realPortable*" } | Select-Object -First 1
+    if ($hit) { $Tiles = $hit.DirectoryName }
+}
+$hasTiles = (Test-Path $ini) -and ((Get-Content $ini -Raw) -match '(?m)^TilesDirectory=.+')
+if ($Tiles -and -not $hasTiles) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $ini) | Out-Null
+    $value = $Tiles.Replace('\', '/')
+    $text = if (Test-Path $ini) { [string](Get-Content $ini -Raw) } else { '' }
+    if ($text -match '(?m)^\[Paths\]') {
+        $text = $text -replace '(?m)^\[Paths\]\r?\n', "[Paths]`r`nTilesDirectory=$value`r`n"
+    } else {
+        $text = $text.TrimEnd() + "`r`n[Paths]`r`nTilesDirectory=$value`r`n"
+    }
+    Set-Content -Path $ini -Value $text.TrimStart() -Encoding ASCII
+    Write-Host "Tiles: $Tiles"
+} elseif (-not $hasTiles) {
+    Write-Host 'Tiles nao encontrados. Rode: setup\compilar.bat -Tiles "<pasta com os PNGs>"' -ForegroundColor Yellow
+}
 Write-Host "Pronto: $Portable" -ForegroundColor Green
 } finally {
     if ($substDrive) { & subst.exe $substDrive /D | Out-Null }
