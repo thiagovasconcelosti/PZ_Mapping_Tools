@@ -18,6 +18,7 @@
 
 #include "layer.h"
 #include "map.h"
+#include "maplevel.h"
 #include "objectgroup.h"
 #include "tilelayer.h"
 
@@ -27,7 +28,6 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QScrollBar>
-#include <QTemporaryDir>
 #include <QTimer>
 
 extern "C" {
@@ -125,18 +125,7 @@ struct LuaRun
 
 LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &undoText)
 {
-    QTemporaryDir dir;
-    if (!dir.isValid())
-        throw Error(InternalError, QStringLiteral("Could not create a temporary folder"));
-    const QString path = dir.filePath(QStringLiteral("pzbridge.lua"));
-    {
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            throw Error(InternalError, QStringLiteral("Could not write %1").arg(path));
-        file.write(Prelude);
-        file.write(code.toUtf8());
-        file.write("\n");
-    }
+    const QString script = QString::fromUtf8(Prelude) + code + QLatin1Char('\n');
 
     int cellX = -1, cellY = -1;
     if (WorldCell *cell = WorldEd::WorldEdMgr::instance()->cellForMap(doc->fileName())) {
@@ -147,7 +136,7 @@ LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &
     Lua::LuaScript scripter(doc->map(), cellX, cellY);
     scripter.mMap.mSelection = doc->tileSelection();
     QString error;
-    const bool ok = scripter.dofile(path, error);
+    const bool ok = scripter.dostring(script, QStringLiteral("pzbridge"), error);
 
     LuaRun run;
     if (lua_State *state = scripter.L) {
@@ -320,10 +309,16 @@ void registerMethods(Server *s)
             addLots = true;
         }
         Map *map = new Map(Map::LevelIsometric, width, height, 64, 32);
-        for (const QString &name : layers)
-            map->addLayer(new TileLayer(name, 0, 0, width, height));
+        for (const QString &name : layers) {
+            int level = 0;
+            MapLevel::levelForLayer(name, &level);
+            TileLayer *layer = new TileLayer(MapLevel::layerNameWithoutPrefix(name),
+                                             0, 0, width, height);
+            layer->setLevel(level);
+            map->addLayer(layer);
+        }
         if (addLots)
-            map->addLayer(new ObjectGroup(QStringLiteral("0_Lots"), 0, 0, width, height));
+            map->addLayer(new ObjectGroup(QStringLiteral("Lots"), 0, 0, width, height));
         MapDocument *doc = new MapDocument(map);
         gWindow->bridgeAddMapDocument(doc);
         const QString path = p.value(L("path")).toString();
