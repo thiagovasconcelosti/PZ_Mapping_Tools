@@ -476,7 +476,7 @@ QJsonObject Server::handleMessage(const QJsonValue &message, Client *client)
 
     QElapsedTimer timer;
     timer.start();
-    const QString label = params.value(L("label")).toString(QStringLiteral("IA: ") + method);
+    const QString label = params.value(L("label")).toString(QStringLiteral("API: ") + method);
     emit commandStarted(method, label);
     try {
         const QJsonValue result = dispatch(method, params, true);
@@ -510,7 +510,7 @@ QJsonValue Server::dispatch(const QString &methodName, const QJsonObject &params
     Context ctx;
     ctx.method = methodName;
     ctx.dryRun = params.value(L("dryRun")).toBool(false);
-    ctx.label = params.value(L("label")).toString(QStringLiteral("IA: ") + methodName);
+    ctx.label = params.value(L("label")).toString(QStringLiteral("API: ") + methodName);
 
     QUndoStack *stack = method.mutates ? undoStack() : nullptr;
     const bool openMacro = method.mutates && !ctx.dryRun && stack && topLevel

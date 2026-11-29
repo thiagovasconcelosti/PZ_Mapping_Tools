@@ -13,7 +13,7 @@
 namespace PzBridge {
 
 Dock::Dock(Server *server, QWidget *parent)
-    : QDockWidget(QStringLiteral("IA"), parent)
+    : QDockWidget(QStringLiteral("API"), parent)
     , mServer(server)
 {
     setObjectName(QStringLiteral("PzBridgeDock"));

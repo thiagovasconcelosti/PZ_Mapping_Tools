@@ -11,7 +11,7 @@ namespace PzBridge {
 
 class Server;
 
-// Live log of what the AI is doing, with a pause switch.
+// Live log of the commands received, with a pause switch.
 class Dock : public QDockWidget
 {
     Q_OBJECT
