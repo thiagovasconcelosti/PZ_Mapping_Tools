@@ -22,10 +22,17 @@
 #include "objectgroup.h"
 #include "tilelayer.h"
 
+#include "../portablesettings.h"
+
 #include <QApplication>
+#include <QColor>
 #include <QVector>
 #include <climits>
 #include <QDir>
+#include <QHash>
+#include <QImage>
+#include <QMap>
+#include <QRegularExpression>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -231,6 +238,43 @@ QJsonValue dryRunResult(const QString &what)
 }
 
 bool gFollowEdits = true;
+
+QHash<QRgb, QStringList> rulesPalette()
+{
+    QHash<QRgb, QStringList> palette;
+    QFile file(QDir(PortableSettings::sharedConfigurationPath()).filePath(QStringLiteral("Rules.txt")));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return palette;
+    const QString text = QString::fromUtf8(file.readAll());
+
+    QHash<QString, QStringList> aliases;
+    const QRegularExpression aliasRe(QStringLiteral(
+        "alias\\s*\\{\\s*name\\s*=\\s*(\\S+)\\s*tiles\\s*=\\s*(\\[[^\\]]*\\]|\\S+)"));
+    for (auto it = aliasRe.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        QString list = m.captured(2);
+        list.remove(QLatin1Char('[')).remove(QLatin1Char(']'));
+        aliases.insert(m.captured(1), list.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts));
+    }
+
+    const QRegularExpression ruleRe(QStringLiteral(
+        "rule\\s*\\{[^}]*?bitmap\\s*=\\s*0\\s+color\\s*=\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+tiles\\s*=\\s*(\\[[^\\]]*\\]|\\S+)"));
+    for (auto it = ruleRe.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        QString list = m.captured(4);
+        list.remove(QLatin1Char('[')).remove(QLatin1Char(']'));
+        QStringList tiles;
+        for (const QString &t : list.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts)) {
+            if (aliases.contains(t))
+                tiles += aliases.value(t);
+            else if (t.contains(QLatin1Char('_')))
+                tiles << t;
+        }
+        if (!tiles.isEmpty())
+            palette.insert(qRgb(m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).toInt()), tiles);
+    }
+    return palette;
+}
 
 void centerOn(MapDocument *doc, int x, int y)
 {
@@ -638,6 +682,220 @@ void registerMethods(Server *s)
             .arg(luaQuote(stringParam(p, "to"))), true, ctx.label);
         QJsonObject r;
         r.insert(L("replaced"), run.result.toInt());
+        return r;
+    });
+
+    // ---- builders
+    s->addMethod(L("room.build"),
+                 L("Build a room: floor plus the four walls around the interior rect x,y,w,h, "
+                   "with corner and post pieces, and optional door/window openings. One undo step."), true,
+                 schemaObject(props({{"x", T("integer", "Interior left")}, {"y", T("integer", "Interior top")},
+                                     {"w", T("integer", "Interior width")}, {"h", T("integer", "Interior height")},
+                                     {"wall", T("string", "Wall tileset, e.g. walls_exterior_house_01 (pieces _0 W, _1 N, _2 NW, _3 SE, _8/_9 window, _10/_11 door)")},
+                                     {"pieces", T("object", "Override pieces: west, north, northWest, southEast, westDoor, northDoor, westWindow, northWindow")},
+                                     {"floor", T("string", "Floor tile; omit to keep the current floor")},
+                                     {"level", T("integer", "Default 0")},
+                                     {"openings", T("array", "[{side: north|south|west|east, at: offset along the side, type: door|window}]")}}),
+                              req({"x", "y", "w", "h"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y"), w = intParam(p, "w"), h = intParam(p, "h");
+        checkRect(doc, x, y, w + 1, h + 1);
+        const int level = intParam(p, "level", 0);
+        const QString base = stringParam(p, "wall", QStringLiteral("walls_exterior_house_01"));
+        const QJsonObject over = p.value(L("pieces")).toObject();
+        auto piece = [&](const char *key, int index) {
+            const QString v = over.value(L(key)).toString();
+            return v.isEmpty() ? QStringLiteral("%1_%2").arg(base).arg(index) : v;
+        };
+        const QString west = piece("west", 0), north = piece("north", 1);
+        const QString northWest = piece("northWest", 2), southEast = piece("southEast", 3);
+        const QString westWindow = piece("westWindow", 8), northWindow = piece("northWindow", 9);
+        const QString westDoor = piece("westDoor", 10), northDoor = piece("northDoor", 11);
+        const int x1 = x + w - 1, y1 = y + h - 1;
+
+        QMap<QPair<int, int>, QString> walls;
+        walls[{x, y}] = northWest;
+        for (int xx = x + 1; xx <= x1; ++xx) walls[{xx, y}] = north;
+        for (int xx = x; xx <= x1; ++xx) walls[{xx, y1 + 1}] = north;
+        for (int yy = y + 1; yy <= y1; ++yy) walls[{x, yy}] = west;
+        for (int yy = y; yy <= y1; ++yy) walls[{x1 + 1, yy}] = west;
+        walls[{x1 + 1, y1 + 1}] = southEast;
+
+        for (const QJsonValue &v : p.value(L("openings")).toArray()) {
+            const QJsonObject o = v.toObject();
+            const QString side = o.value(L("side")).toString().toLower();
+            const int at = o.value(L("at")).toInt(-1);
+            const bool door = o.value(L("type")).toString(L("door")).toLower() != L("window");
+            const bool horizontal = side == L("north") || side == L("south");
+            const int lo = (side == L("north") || side == L("west")) ? 1 : 0;
+            const int hi = (horizontal ? w : h) - 1;
+            if (!(horizontal || side == L("west") || side == L("east")))
+                throw Error(InvalidParams, QStringLiteral("opening side must be north, south, west or east"));
+            if (at < lo || at > hi)
+                throw Error(InvalidParams, QStringLiteral("opening 'at' on %1 must be %2..%3").arg(side).arg(lo).arg(hi));
+            QPair<int, int> key;
+            if (side == L("north")) key = {x + at, y};
+            else if (side == L("south")) key = {x + at, y1 + 1};
+            else if (side == L("west")) key = {x, y + at};
+            else key = {x1 + 1, y + at};
+            walls[key] = horizontal ? (door ? northDoor : northWindow) : (door ? westDoor : westWindow);
+        }
+
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("room %1x%2 at %3,%4 with %5 wall pieces").arg(w).arg(h).arg(x).arg(y).arg(walls.size()));
+        QString code = QStringLiteral("local wl = tileLayerNamed(%1)\n").arg(luaQuote(QStringLiteral("%1_Walls").arg(level)));
+        const QString floor = stringParam(p, "floor", QString());
+        if (!floor.isEmpty())
+            code += QStringLiteral("local fl = tileLayerNamed(%1)\n"
+                                   "for yy = %3, %4 do for xx = %5, %6 do setTileChecked(fl, xx, yy, %2) end end\n")
+                    .arg(luaQuote(QStringLiteral("%1_Floor").arg(level)), luaQuote(floor))
+                    .arg(y).arg(y1).arg(x).arg(x1);
+        for (auto it = walls.cbegin(); it != walls.cend(); ++it)
+            code += QStringLiteral("setTileChecked(wl, %1, %2, %3)\n").arg(it.key().first).arg(it.key().second).arg(luaQuote(it.value()));
+        runLua(doc, code, true, ctx.label);
+        centerOn(doc, x + w / 2, y + h / 2);
+        QJsonObject r;
+        r.insert(L("walls"), walls.size());
+        r.insert(L("floorTiles"), floor.isEmpty() ? 0 : w * h);
+        return r;
+    });
+
+    s->addMethod(L("road.build"),
+                 L("Build a straight road with optional sidewalks on both sides. One undo step."), true,
+                 schemaObject(props({{"x", T("integer", "Start of the asphalt")}, {"y", T("integer")},
+                                     {"length", T("integer")}, {"width", T("integer", "Asphalt width, default 6")},
+                                     {"direction", T("string", "ew (along x) or ns (along y), default ew")},
+                                     {"tiles", T("array", "Asphalt tiles picked at random; default floors_exterior_street_01_16/17")},
+                                     {"sidewalk", T("integer", "Sidewalk width on each side, default 2; 0 for none")},
+                                     {"sidewalkTile", T("string", "Default floors_exterior_tilesandstone_01_0")},
+                                     {"level", T("integer", "Default 0")}, {"seed", T("integer")}}),
+                              req({"x", "y", "length"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y"), length = intParam(p, "length");
+        const int width = intParam(p, "width", 6), side = intParam(p, "sidewalk", 2);
+        const bool ns = stringParam(p, "direction", QStringLiteral("ew")).toLower() == L("ns");
+        if (length < 1 || width < 1 || side < 0)
+            throw Error(InvalidParams, QStringLiteral("length and width must be positive, sidewalk >= 0"));
+        QRect asphalt = ns ? QRect(x, y, width, length) : QRect(x, y, length, width);
+        QRect total = ns ? asphalt.adjusted(-side, 0, side, 0) : asphalt.adjusted(0, -side, 0, side);
+        checkRect(doc, total.x(), total.y(), total.width(), total.height());
+        QStringList tiles;
+        for (const QJsonValue &v : p.value(L("tiles")).toArray())
+            tiles << luaQuote(v.toString());
+        if (tiles.isEmpty())
+            tiles << luaQuote(L("floors_exterior_street_01_16")) << luaQuote(L("floors_exterior_street_01_17"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("road %1x%2 at %3,%4").arg(asphalt.width()).arg(asphalt.height()).arg(x).arg(y));
+        const QString layer = luaQuote(QStringLiteral("%1_Floor").arg(intParam(p, "level", 0)));
+        QString code = QStringLiteral("local fl = tileLayerNamed(%1)\nlocal t = {%2}\nmath.randomseed(%3)\n")
+                .arg(layer, tiles.join(L(", "))).arg(intParam(p, "seed", 1));
+        if (side > 0) {
+            const QString walk = luaQuote(stringParam(p, "sidewalkTile", QStringLiteral("floors_exterior_tilesandstone_01_0")));
+            code += QStringLiteral("for yy = %1, %2 do for xx = %3, %4 do setTileChecked(fl, xx, yy, %5) end end\n")
+                    .arg(total.top()).arg(total.bottom()).arg(total.left()).arg(total.right()).arg(walk);
+        }
+        code += QStringLiteral("for yy = %1, %2 do for xx = %3, %4 do setTileChecked(fl, xx, yy, t[math.random(#t)]) end end\n")
+                .arg(asphalt.top()).arg(asphalt.bottom()).arg(asphalt.left()).arg(asphalt.right());
+        runLua(doc, code, true, ctx.label);
+        followEdit(doc, total.center().x(), total.center().y());
+        QJsonObject r;
+        r.insert(L("asphaltTiles"), asphalt.width() * asphalt.height());
+        r.insert(L("sidewalkTiles"), total.width() * total.height() - asphalt.width() * asphalt.height());
+        return r;
+    });
+
+    s->addMethod(L("terrain.fromBmp"),
+                 L("Paint the floor from a color image: each pixel becomes one tile, using the color rules of "
+                   "Rules.txt (bitmap 0) or a palette you pass. One undo step."), true,
+                 schemaObject(props({{"path", T("string", "PNG/BMP file")},
+                                     {"x", T("integer", "Map x of the image's left edge, default 0")},
+                                     {"y", T("integer", "Default 0")},
+                                     {"palette", T("object", "{\"#RRGGBB\": tile or [tiles]}; overrides Rules.txt colors")},
+                                     {"layer", T("string", "Default 0_Floor")}, {"seed", T("integer")}}),
+                              req({"path"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QString path = stringParam(p, "path");
+        QImage image(path);
+        if (image.isNull())
+            throw Error(InvalidParams, QStringLiteral("Could not read image %1").arg(QDir::toNativeSeparators(path)));
+        const int ox = intParam(p, "x", 0), oy = intParam(p, "y", 0);
+        checkRect(doc, ox, oy, image.width(), image.height());
+
+        QHash<QRgb, QStringList> palette = rulesPalette();
+        const QJsonObject custom = p.value(L("palette")).toObject();
+        for (auto it = custom.begin(); it != custom.end(); ++it) {
+            const QColor c(it.key());
+            if (!c.isValid())
+                throw Error(InvalidParams, QStringLiteral("Invalid palette color %1").arg(it.key()));
+            QStringList list;
+            if (it.value().isArray())
+                for (const QJsonValue &v : it.value().toArray()) list << v.toString();
+            else
+                list << it.value().toString();
+            palette[c.rgb() | 0xff000000u] = list;
+        }
+
+        QList<QRgb> used;
+        QHash<QRgb, int> slot, count;
+        int unknown = 0;
+        QStringList rows;
+        static const QString symbols = QStringLiteral(
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,-/:;<=>?@^_`{|}~");
+        for (int yy = 0; yy < image.height(); ++yy) {
+            QString row;
+            row.reserve(image.width());
+            for (int xx = 0; xx < image.width(); ++xx) {
+                const QRgb c = image.pixel(xx, yy) | 0xff000000u;
+                if (!palette.contains(c)) {
+                    ++unknown;
+                    row += QLatin1Char('.');
+                    continue;
+                }
+                if (!slot.contains(c)) {
+                    if (used.size() >= symbols.size())
+                        throw Error(InvalidParams, QStringLiteral("Too many distinct colors (max %1)").arg(symbols.size()));
+                    slot.insert(c, used.size());
+                    used << c;
+                }
+                ++count[c];
+                row += symbols.at(slot.value(c));
+            }
+            rows << luaQuote(row);
+        }
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("paint %1x%2 at %3,%4 (%5 colors, %6 unmapped pixels)")
+                                .arg(image.width()).arg(image.height()).arg(ox).arg(oy).arg(used.size()).arg(unknown));
+        QStringList entries;
+        for (int i = 0; i < used.size(); ++i) {
+            QStringList names;
+            for (const QString &t : palette.value(used.at(i)))
+                names << luaQuote(t);
+            entries << QStringLiteral("[%1] = {%2}").arg(luaQuote(QString(symbols.at(i))), names.join(L(", ")));
+        }
+        const QString code = QStringLiteral(
+            "local fl = tileLayerNamed(%1)\nmath.randomseed(%2)\nlocal pal = {%3}\nlocal rows = {%4}\n"
+            "for r = 1, #rows do local s = rows[r]\n"
+            "  for c = 1, #s do local t = pal[s:sub(c, c)]\n"
+            "    if t then setTileChecked(fl, %5 + c - 1, %6 + r - 1, t[math.random(#t)]) end\n"
+            "  end\nend\n")
+            .arg(luaQuote(stringParam(p, "layer", QStringLiteral("0_Floor"))))
+            .arg(intParam(p, "seed", 1))
+            .arg(entries.join(L(",\n")), rows.join(L(",\n")))
+            .arg(ox).arg(oy);
+        runLua(doc, code, true, ctx.label);
+        followEdit(doc, ox + image.width() / 2, oy + image.height() / 2);
+        QJsonObject r;
+        r.insert(L("width"), image.width());
+        r.insert(L("height"), image.height());
+        r.insert(L("painted"), image.width() * image.height() - unknown);
+        r.insert(L("unmapped"), unknown);
+        QJsonObject perColor;
+        for (QRgb c : used)
+            perColor.insert(QColor(c).name(), count.value(c));
+        r.insert(L("colors"), perColor);
         return r;
     });
 
