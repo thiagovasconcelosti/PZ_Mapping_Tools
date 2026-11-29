@@ -23,6 +23,8 @@
 #include "tilelayer.h"
 
 #include <QApplication>
+#include <QVector>
+#include <climits>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -495,6 +497,103 @@ void registerMethods(Server *s)
         runLua(doc, QStringLiteral("local l = tileLayerNamed(%1)\n"
                                    "for yy = %3, %3 + %5 - 1 do for xx = %2, %2 + %4 - 1 do setTileChecked(l, xx, yy, %6) end end")
                .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h).arg(luaQuote(tile)), true, ctx.label);
+        followEdit(doc, x + w / 2, y + h / 2);
+        return ok();
+    });
+
+    // ---- bulk edits: one Lua run and one undo step for any number of tiles
+    QJsonObject paintItem = T("object", "{x, y, tile, layer?}; tile \"\" erases");
+    QJsonObject paintList = T("array", "Tiles to set");
+    paintList.insert(L("items"), paintItem);
+    QJsonObject rowsSchema = T("array", "Rows of characters from (x, y); each char is looked up in legend; '.' and ' ' skip");
+    rowsSchema.insert(L("items"), T("string"));
+    s->addMethod(L("tile.paint"), L("Set many tiles at once (list, or rows + legend). Much faster than many tile.set calls."), true,
+                 schemaObject(props({{"layer", T("string", "Default layer for every tile")},
+                                     {"tiles", paintList},
+                                     {"x", T("integer", "Origin for rows")}, {"y", T("integer", "Origin for rows")},
+                                     {"rows", rowsSchema},
+                                     {"legend", T("object", "char -> tile name (\"\" erases)")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QString defLayer = p.value(L("layer")).toString();
+        struct Cell { int x, y; QString layer, tile; };
+        QVector<Cell> cells;
+        for (const QJsonValue &v : p.value(L("tiles")).toArray()) {
+            const QJsonObject o = v.toObject();
+            cells.append({o.value(L("x")).toInt(), o.value(L("y")).toInt(),
+                          o.value(L("layer")).toString(defLayer), o.value(L("tile")).toString()});
+        }
+        if (p.contains(L("rows"))) {
+            const QJsonObject legend = p.value(L("legend")).toObject();
+            const int ox = intParam(p, "x", 0), oy = intParam(p, "y", 0);
+            const QJsonArray rows = p.value(L("rows")).toArray();
+            for (int r = 0; r < rows.size(); ++r) {
+                const QString row = rows.at(r).toString();
+                for (int c = 0; c < row.size(); ++c) {
+                    const QString key(row.at(c));
+                    if (key == QLatin1String(".") || key == QLatin1String(" "))
+                        continue;
+                    if (!legend.contains(key))
+                        throw Error(InvalidParams, QStringLiteral("rows[%1][%2]: '%3' is not in legend").arg(r).arg(c).arg(key));
+                    cells.append({ox + c, oy + r, defLayer, legend.value(key).toString()});
+                }
+            }
+        }
+        if (cells.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("Nothing to paint: give tiles or rows + legend"));
+        int minX = INT_MAX, minY = INT_MAX, maxX = INT_MIN, maxY = INT_MIN;
+        for (const Cell &c : cells) {
+            if (c.layer.isEmpty())
+                throw Error(InvalidParams, QStringLiteral("Tile at %1,%2 has no layer").arg(c.x).arg(c.y));
+            checkRect(doc, c.x, c.y, 1, 1);
+            minX = qMin(minX, c.x); minY = qMin(minY, c.y);
+            maxX = qMax(maxX, c.x); maxY = qMax(maxY, c.y);
+        }
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("paint %1 tiles").arg(cells.size()));
+        QString code;
+        code.reserve(cells.size() * 48 + 256);
+        code += QLatin1String("local L = {}\nlocal function lay(n) local l = L[n]; if l == nil then l = tileLayerNamed(n); L[n] = l end; return l end\n"
+                              "local function put(n, x, y, t) local l = lay(n); if t == '' then l:erase(x, y, 1, 1) else setTileChecked(l, x, y, t) end end\n");
+        for (const Cell &c : cells)
+            code += QStringLiteral("put(%1,%2,%3,%4)\n").arg(luaQuote(c.layer)).arg(c.x).arg(c.y).arg(luaQuote(c.tile));
+        runLua(doc, code, true, ctx.label);
+        followEdit(doc, (minX + maxX) / 2, (minY + maxY) / 2);
+        QJsonObject r;
+        r.insert(L("painted"), cells.size());
+        return r;
+    });
+
+    s->addMethod(L("wall.rect"), L("Walls around a room rectangle using one wall style (West, North, NorthWest corner, SouthEast pillar)."), true,
+                 schemaObject(props({{"layer", T("string", "Default 0_Walls")},
+                                     {"x", T("integer")}, {"y", T("integer")}, {"w", T("integer")}, {"h", T("integer")},
+                                     {"west", T("string")}, {"north", T("string")},
+                                     {"northWest", T("string")}, {"southEast", T("string")}}),
+                              req({"x", "y", "w", "h", "west", "north", "northWest", "southEast"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y"), w = intParam(p, "w"), h = intParam(p, "h");
+        if (w < 1 || h < 1)
+            throw Error(InvalidParams, QStringLiteral("w and h must be >= 1"));
+        checkRect(doc, x, y, w + 1, h + 1);
+        const QString layer = stringParam(p, "layer", QStringLiteral("0_Walls"));
+        const QString west = stringParam(p, "west"), north = stringParam(p, "north");
+        const QString nw = stringParam(p, "northWest"), se = stringParam(p, "southEast");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("walls around %1x%2 at %3,%4 in %5").arg(w).arg(h).arg(x).arg(y).arg(layer));
+        // Room tiles are x..x+w-1, y..y+h-1. East and south walls sit on the
+        // next column/row, as in BuildingEd.
+        runLua(doc, QStringLiteral(
+                   "local l = tileLayerNamed(%1)\n"
+                   "local x, y, w, h = %2, %3, %4, %5\n"
+                   "for i = x + 1, x + w - 1 do setTileChecked(l, i, y, %7); setTileChecked(l, i, y + h, %7) end\n"
+                   "for j = y + 1, y + h - 1 do setTileChecked(l, x, j, %6); setTileChecked(l, x + w, j, %6) end\n"
+                   "setTileChecked(l, x, y, %8)\n"
+                   "setTileChecked(l, x, y + h, %7)\n"
+                   "setTileChecked(l, x + w, y, %6)\n"
+                   "setTileChecked(l, x + w, y + h, %9)\n")
+               .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h)
+               .arg(luaQuote(west), luaQuote(north), luaQuote(nw), luaQuote(se)), true, ctx.label);
         followEdit(doc, x + w / 2, y + h / 2);
         return ok();
     });
