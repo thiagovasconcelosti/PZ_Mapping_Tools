@@ -28,6 +28,9 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 if (-not $vs) { throw 'Compilador C++ nao encontrado. Rode setup\instalar.bat primeiro.' }
 if (-not (Test-Path "$QtBin\qmake.exe")) { throw 'Qt nao encontrado. Rode setup\instalar.bat primeiro.' }
 $vcvars = Join-Path $vs.Trim() 'VC\Auxiliary\Build\vcvars64.bat'
+# Newer MSVC dropped an API the Qt 5.14 headers use; the shim restores it.
+$shim = Join-Path $PSScriptRoot 'msvc_stdext_shim.h'
+$env:CL = "/FI`"$shim`""
 
 foreach ($t in @(@('worlded', 'WorldEd\PZWorldEd.pro'), @('tilezed', 'TileZed\tiled.pro'))) {
     $dir = Join-Path $Build $t[0]
