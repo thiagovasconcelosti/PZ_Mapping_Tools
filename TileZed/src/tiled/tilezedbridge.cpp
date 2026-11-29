@@ -1,0 +1,564 @@
+#include "tilezedbridge.h"
+
+#include "pzbridgedock.h"
+#include "pzbridgeserver.h"
+
+#include "documentmanager.h"
+#include "luatiled.h"
+#include "mainwindow.h"
+#include "mapdocument.h"
+#include "mapview.h"
+#include "zoomable.h"
+#include "worlded/world.h"
+#include "worlded/worldcell.h"
+#include "worlded/worldedmgr.h"
+
+#include "BuildingEditor/buildingtiles.h"
+
+#include "layer.h"
+#include "map.h"
+#include "tilelayer.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QScrollBar>
+#include <QTemporaryDir>
+#include <QTimer>
+
+extern "C" {
+#include "lua.h"
+}
+
+using namespace Tiled;
+using namespace Tiled::Internal;
+using namespace PzBridge;
+
+namespace {
+
+QString L(const char *s) { return QString::fromLatin1(s); }
+
+MainWindow *gWindow = nullptr;
+
+DocumentManager *docs() { return DocumentManager::instance(); }
+
+MapDocument *requireDoc()
+{
+    MapDocument *doc = docs()->currentDocument();
+    if (!doc)
+        throw Error(NoDocument, QStringLiteral("No map is open in TileZed"));
+    return doc;
+}
+
+QString luaQuote(const QString &s)
+{
+    QString out;
+    out.reserve(s.size() + 2);
+    out += QLatin1Char('"');
+    for (const QChar c : s) {
+        switch (c.unicode()) {
+        case '\\': out += QLatin1String("\\\\"); break;
+        case '"': out += QLatin1String("\\\""); break;
+        case '\n': out += QLatin1String("\\n"); break;
+        case '\r': out += QLatin1String("\\r"); break;
+        default: out += c; break;
+        }
+    }
+    out += QLatin1Char('"');
+    return out;
+}
+
+// Runs closing any dialog the call opens, so the bridge never waits on a click.
+template <typename F>
+void runWithoutDialogs(F f, QString *closedTitle)
+{
+    QTimer guard;
+    guard.setInterval(50);
+    QObject::connect(&guard, &QTimer::timeout, [closedTitle]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            if (closedTitle)
+                *closedTitle = modal->windowTitle();
+            modal->close();
+        }
+    });
+    guard.start();
+    f();
+    guard.stop();
+}
+
+static const char *Prelude =
+        "__pzb_out = {}\n"
+        "__pzb_result = nil\n"
+        "print = function(...)\n"
+        "  local t = {}\n"
+        "  for i = 1, select('#', ...) do t[#t + 1] = tostring(select(i, ...)) end\n"
+        "  __pzb_out[#__pzb_out + 1] = table.concat(t, '\\t')\n"
+        "end\n"
+        "function result(v) __pzb_result = v end\n"
+        "function layerNamed(name)\n"
+        "  for i = 0, map:layerCount() - 1 do\n"
+        "    local l = map:layerAt(i)\n"
+        "    if l:nameWithPrefix() == name or l:name() == name then return l end\n"
+        "  end\n"
+        "  return nil\n"
+        "end\n"
+        "function tileLayerNamed(name)\n"
+        "  local l = layerNamed(name)\n"
+        "  if l == nil then error('layer not found: ' .. name) end\n"
+        "  local t = l:asTileLayer()\n"
+        "  if t == nil then error('not a tile layer: ' .. name) end\n"
+        "  return t\n"
+        "end\n"
+        "function setTileChecked(layer, x, y, name)\n"
+        "  if not layer:setTileByName(x, y, name) then error('tile not found or out of bounds: ' .. name) end\n"
+        "end\n";
+
+struct LuaRun
+{
+    QStringList output;
+    QJsonValue result;
+};
+
+LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &undoText)
+{
+    QTemporaryDir dir;
+    if (!dir.isValid())
+        throw Error(Internal, QStringLiteral("Could not create a temporary folder"));
+    const QString path = dir.filePath(QStringLiteral("pzbridge.lua"));
+    {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            throw Error(Internal, QStringLiteral("Could not write %1").arg(path));
+        file.write(Prelude);
+        file.write(code.toUtf8());
+        file.write("\n");
+    }
+
+    int cellX = -1, cellY = -1;
+    if (WorldCell *cell = WorldEd::WorldEdMgr::instance()->cellForMap(doc->fileName())) {
+        const GenerateLotsSettings &settings = cell->world()->getGenerateLotsSettings();
+        cellX = settings.worldOrigin.x() + cell->x();
+        cellY = settings.worldOrigin.y() + cell->y();
+    }
+    Lua::LuaScript scripter(doc->map(), cellX, cellY);
+    scripter.mMap.mSelection = doc->tileSelection();
+    QString error;
+    const bool ok = scripter.dofile(path, error);
+
+    LuaRun run;
+    if (lua_State *state = scripter.L) {
+        lua_getglobal(state, "__pzb_out");
+        if (lua_istable(state, -1)) {
+            const int n = int(lua_rawlen(state, -1));
+            for (int i = 1; i <= n; ++i) {
+                lua_rawgeti(state, -1, i);
+                run.output << QString::fromUtf8(lua_tostring(state, -1));
+                lua_pop(state, 1);
+            }
+        }
+        lua_pop(state, 1);
+        lua_getglobal(state, "__pzb_result");
+        if (lua_isboolean(state, -1))
+            run.result = bool(lua_toboolean(state, -1));
+        else if (lua_isnumber(state, -1))
+            run.result = double(lua_tonumber(state, -1));
+        else if (lua_isstring(state, -1))
+            run.result = QString::fromUtf8(lua_tostring(state, -1));
+        lua_pop(state, 1);
+    }
+    if (!ok) {
+        QJsonObject data;
+        data.insert(L("output"), QJsonArray::fromStringList(run.output));
+        data.insert(L("error"), error);
+        throw Error(ScriptError, error.isEmpty() ? QStringLiteral("Lua script failed") : error, data);
+    }
+    if (apply)
+        gWindow->ApplyScriptChanges(doc, undoText, &scripter.mMap);
+    return run;
+}
+
+QJsonObject docInfo(MapDocument *doc)
+{
+    QJsonObject o;
+    o.insert(L("path"), QDir::toNativeSeparators(doc->fileName()));
+    o.insert(L("modified"), !doc->undoStack()->isClean());
+    o.insert(L("active"), doc == docs()->currentDocument());
+    o.insert(L("width"), doc->map()->width());
+    o.insert(L("height"), doc->map()->height());
+    o.insert(L("level"), doc->currentLevel());
+    return o;
+}
+
+QJsonObject ok()
+{
+    QJsonObject r;
+    r.insert(L("ok"), true);
+    return r;
+}
+
+QJsonObject props(std::initializer_list<std::pair<const char *, QJsonObject>> list)
+{
+    QJsonObject o;
+    for (const auto &p : list)
+        o.insert(L(p.first), p.second);
+    return o;
+}
+
+QStringList req(std::initializer_list<const char *> list)
+{
+    QStringList r;
+    for (const char *s : list)
+        r << L(s);
+    return r;
+}
+
+QJsonObject T(const char *type, const char *description = nullptr)
+{
+    return schemaType(type, description ? L(description) : QString());
+}
+
+void checkRect(MapDocument *doc, int x, int y, int w, int h)
+{
+    if (w <= 0 || h <= 0)
+        throw Error(InvalidParams, QStringLiteral("w and h must be positive"));
+    const QRect bounds(0, 0, doc->map()->width(), doc->map()->height());
+    if (!bounds.contains(QRect(x, y, w, h)))
+        throw Error(OutOfBounds, QStringLiteral("Rect %1,%2 %3x%4 is outside the map (%5x%6)")
+                    .arg(x).arg(y).arg(w).arg(h).arg(bounds.width()).arg(bounds.height()));
+}
+
+QJsonValue dryRunResult(const QString &what)
+{
+    QJsonObject r;
+    r.insert(L("dryRun"), true);
+    r.insert(L("would"), what);
+    return r;
+}
+
+void centerOn(MapDocument *doc, int x, int y)
+{
+    if (docs()->currentDocument() != doc)
+        return;
+    docs()->centerViewOn(x, y);
+}
+
+QImage captureView(const QJsonObject &p)
+{
+    MapDocument *doc = docs()->currentDocument();
+    MapView *view = docs()->currentMapView();
+    if (!doc || !view)
+        return gWindow ? gWindow->grab().toImage() : QImage();
+    if (p.contains(L("level")))
+        doc->setCurrentLevel(p.value(L("level")).toInt());
+    if (p.contains(L("x")) && p.contains(L("y"))) {
+        const int w = p.value(L("w")).toInt(1), h = p.value(L("h")).toInt(1);
+        centerOn(doc, p.value(L("x")).toInt() + w / 2, p.value(L("y")).toInt() + h / 2);
+    }
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 50);
+    return view->viewport()->grab().toImage();
+}
+
+void registerMethods(Server *s)
+{
+    // ---- documents
+    s->addMethod(L("doc.list"), L("Open maps."), false, QJsonObject(),
+                 [](const QJsonObject &, Context &) -> QJsonValue {
+        QJsonArray list;
+        for (MapDocument *doc : docs()->documents())
+            list.append(docInfo(doc));
+        QJsonObject r;
+        r.insert(L("docs"), list);
+        return r;
+    });
+
+    s->addMethod(L("doc.open"), L("Open a .tmx map (or switch to it if already open)."), false,
+                 schemaObject(props({{"path", T("string")}}), req({"path"})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        const QString path = QFileInfo(stringParam(p, "path")).absoluteFilePath();
+        if (!QFileInfo::exists(path))
+            throw Error(NotFound, QStringLiteral("File not found: %1").arg(path));
+        const int index = docs()->findDocument(path);
+        if (index >= 0) {
+            docs()->switchToDocument(index);
+        } else {
+            QString dialog;
+            bool opened = false;
+            runWithoutDialogs([&]() { opened = gWindow->openFile(path); }, &dialog);
+            if (!opened || !docs()->currentDocument())
+                throw Error(Internal, dialog.isEmpty() ? QStringLiteral("Could not open %1").arg(path)
+                                                       : QStringLiteral("Could not open %1 (%2)").arg(path, dialog));
+        }
+        return docInfo(docs()->currentDocument());
+    });
+
+    QJsonObject layersSchema = T("array", "Layer names with level prefix. Default: the standard TileZed set");
+    layersSchema.insert(L("items"), T("string"));
+    s->addMethod(L("doc.new"), L("Create a new map (LevelIsometric, 64x32 tiles)."), false,
+                 schemaObject(props({{"width", T("integer", "Default 256")},
+                                     {"height", T("integer", "Default 256")},
+                                     {"path", T("string", "Save here right away")},
+                                     {"layers", layersSchema}})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        const int width = intParam(p, "width", 256);
+        const int height = intParam(p, "height", 256);
+        if (width < 1 || height < 1 || width > 4096 || height > 4096)
+            throw Error(InvalidParams, QStringLiteral("width/height must be 1..4096"));
+        QStringList layers;
+        for (const QJsonValue &v : p.value(L("layers")).toArray())
+            layers << v.toString();
+        if (layers.isEmpty()) {
+            layers = req({"0_Floor", "0_FloorOverlay", "0_FloorOverlay2", "0_FloorOverlay3",
+                          "0_FloorOverlay4", "0_FloorOverlay5", "0_FloorOverlay6", "0_Vegetation",
+                          "0_Furniture", "0_Furniture2", "0_Curbs"});
+        }
+        Map *map = new Map(Map::LevelIsometric, width, height, 64, 32);
+        for (const QString &name : layers)
+            map->addLayer(new TileLayer(name, 0, 0, width, height));
+        MapDocument *doc = new MapDocument(map);
+        gWindow->bridgeAddMapDocument(doc);
+        const QString path = p.value(L("path")).toString();
+        if (!path.isEmpty()) {
+            QString error;
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            if (!doc->save(QFileInfo(path).absoluteFilePath(), &error))
+                throw Error(Internal, error);
+        }
+        return docInfo(doc);
+    });
+
+    s->addMethod(L("doc.save"), L("Save the active map, optionally to a new path."), false,
+                 schemaObject(props({{"path", T("string")}})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        QString path = p.value(L("path")).toString();
+        if (path.isEmpty())
+            path = doc->fileName();
+        if (path.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("This map has no file yet; pass path"));
+        path = QFileInfo(path).absoluteFilePath();
+        QString error;
+        if (!doc->save(path, &error))
+            throw Error(Internal, error);
+        QJsonObject r;
+        r.insert(L("path"), QDir::toNativeSeparators(path));
+        return r;
+    });
+
+    s->addMethod(L("doc.activate"), L("Switch to an open map."), false,
+                 schemaObject(props({{"path", T("string")}}), req({"path"})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        const int index = docs()->findDocument(QFileInfo(stringParam(p, "path")).absoluteFilePath());
+        if (index < 0)
+            throw Error(NotFound, QStringLiteral("That map is not open"));
+        docs()->switchToDocument(index);
+        return docInfo(docs()->currentDocument());
+    });
+
+    s->addMethod(L("doc.close"), L("Close the active map. Refuses unsaved changes unless force."), false,
+                 schemaObject(props({{"force", T("boolean")}})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        if (!doc->undoStack()->isClean() && !boolParam(p, "force", false))
+            throw Error(Busy, QStringLiteral("Unsaved changes; save first or pass force"));
+        docs()->closeCurrentDocument();
+        return ok();
+    });
+
+    // ---- view
+    s->addMethod(L("view.center"), L("Center the view on a tile."), false,
+                 schemaObject(props({{"x", T("integer")}, {"y", T("integer")}, {"level", T("integer")}}), req({"x", "y"})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        if (p.contains(L("level")))
+            doc->setCurrentLevel(intParam(p, "level"));
+        centerOn(doc, intParam(p, "x"), intParam(p, "y"));
+        return ok();
+    });
+    s->addMethod(L("view.zoom"), L("Set the zoom scale (1 = 100%)."), false,
+                 schemaObject(props({{"scale", T("number")}}), req({"scale"})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        requireDoc();
+        MapView *view = docs()->currentMapView();
+        const double scale = p.value(L("scale")).toDouble(0);
+        if (scale <= 0)
+            throw Error(InvalidParams, QStringLiteral("scale must be > 0"));
+        view->zoomable()->setScale(scale);
+        return ok();
+    });
+    s->addMethod(L("view.level"), L("Show a level (floor)."), false,
+                 schemaObject(props({{"level", T("integer")}}), req({"level"})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        requireDoc()->setCurrentLevel(intParam(p, "level"));
+        return ok();
+    });
+
+    // ---- layers
+    s->addMethod(L("layer.list"), L("Layers of the active map."), false, QJsonObject(),
+                 [](const QJsonObject &, Context &) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        QJsonArray list;
+        for (Layer *layer : doc->map()->layers()) {
+            QJsonObject o;
+            o.insert(L("name"), layer->nameWithPrefix());
+            o.insert(L("type"), layer->isTileLayer() ? L("tile") : layer->isObjectGroup() ? L("object") : L("other"));
+            o.insert(L("level"), layer->level());
+            o.insert(L("visible"), layer->isVisible());
+            list.append(o);
+        }
+        QJsonObject r;
+        r.insert(L("layers"), list);
+        return r;
+    });
+
+    s->addMethod(L("layer.add"), L("Add a tile layer, e.g. 1_Floor."), true,
+                 schemaObject(props({{"name", T("string", "Name with level prefix")}}), req({"name"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QString name = stringParam(p, "name");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("add layer %1").arg(name));
+        runLua(doc, QStringLiteral("if layerNamed(%1) == nil then map:addLayer(map:newTileLayer(%1)) end")
+               .arg(luaQuote(name)), true, ctx.label);
+        return ok();
+    });
+
+    // ---- tiles
+    const QJsonObject rectProps = props({{"layer", T("string", "e.g. 0_Floor")}, {"x", T("integer")}, {"y", T("integer")},
+                                         {"w", T("integer")}, {"h", T("integer")},
+                                         {"tile", T("string", "tileset_index, e.g. floors_exterior_street_01_0")}});
+
+    s->addMethod(L("tile.get"), L("Tile name at x,y in a layer (empty = no tile)."), false,
+                 schemaObject(props({{"layer", T("string")}, {"x", T("integer")}, {"y", T("integer")}}), req({"layer", "x", "y"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y");
+        checkRect(doc, x, y, 1, 1);
+        const LuaRun run = runLua(doc, QStringLiteral("result(tileLayerNamed(%1):tileNameAt(%2, %3) or '')")
+                                  .arg(luaQuote(stringParam(p, "layer"))).arg(x).arg(y), false, ctx.label);
+        QJsonObject r;
+        r.insert(L("tile"), run.result.toString());
+        return r;
+    });
+
+    s->addMethod(L("tile.set"), L("Set one tile."), true,
+                 schemaObject(props({{"layer", T("string")}, {"x", T("integer")}, {"y", T("integer")}, {"tile", T("string")}}),
+                              req({"layer", "x", "y", "tile"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y");
+        checkRect(doc, x, y, 1, 1);
+        const QString layer = stringParam(p, "layer"), tile = stringParam(p, "tile");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("set %1 at %2,%3 in %4").arg(tile).arg(x).arg(y).arg(layer));
+        runLua(doc, QStringLiteral("setTileChecked(tileLayerNamed(%1), %2, %3, %4)")
+               .arg(luaQuote(layer)).arg(x).arg(y).arg(luaQuote(tile)), true, ctx.label);
+        return ok();
+    });
+
+    s->addMethod(L("tile.fill"), L("Fill a rectangle with one tile."), true,
+                 schemaObject(rectProps, req({"layer", "x", "y", "w", "h", "tile"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y"), w = intParam(p, "w"), h = intParam(p, "h");
+        checkRect(doc, x, y, w, h);
+        const QString layer = stringParam(p, "layer"), tile = stringParam(p, "tile");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("fill %1x%2 at %3,%4 in %5 with %6").arg(w).arg(h).arg(x).arg(y).arg(layer, tile));
+        runLua(doc, QStringLiteral("local l = tileLayerNamed(%1)\n"
+                                   "for yy = %3, %3 + %5 - 1 do for xx = %2, %2 + %4 - 1 do setTileChecked(l, xx, yy, %6) end end")
+               .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h).arg(luaQuote(tile)), true, ctx.label);
+        centerOn(doc, x + w / 2, y + h / 2);
+        return ok();
+    });
+
+    s->addMethod(L("tile.erase"), L("Erase tiles in a rectangle."), true,
+                 schemaObject(props({{"layer", T("string")}, {"x", T("integer")}, {"y", T("integer")},
+                                     {"w", T("integer")}, {"h", T("integer")}}), req({"layer", "x", "y", "w", "h"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x"), y = intParam(p, "y"), w = intParam(p, "w"), h = intParam(p, "h");
+        checkRect(doc, x, y, w, h);
+        const QString layer = stringParam(p, "layer");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("erase %1x%2 at %3,%4 in %5").arg(w).arg(h).arg(x).arg(y).arg(layer));
+        runLua(doc, QStringLiteral("tileLayerNamed(%1):erase(%2, %3, %4, %5)")
+               .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h), true, ctx.label);
+        return ok();
+    });
+
+    s->addMethod(L("tile.replace"), L("Replace tile A with tile B (whole layer, or a rect)."), true,
+                 schemaObject(props({{"layer", T("string")}, {"from", T("string")}, {"to", T("string", "Empty string erases")},
+                                     {"x", T("integer")}, {"y", T("integer")}, {"w", T("integer")}, {"h", T("integer")}}),
+                              req({"layer", "from", "to"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const int x = intParam(p, "x", 0), y = intParam(p, "y", 0);
+        const int w = intParam(p, "w", doc->map()->width() - x), h = intParam(p, "h", doc->map()->height() - y);
+        checkRect(doc, x, y, w, h);
+        const QString layer = stringParam(p, "layer");
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("replace in %1").arg(layer));
+        const LuaRun run = runLua(doc, QStringLiteral(
+            "local l = tileLayerNamed(%1)\nlocal n = 0\n"
+            "for yy = %4, %4 + %6 - 1 do for xx = %3, %3 + %5 - 1 do\n"
+            "  if l:tileNameAt(xx, yy) == %2 then\n"
+            "    if %7 == '' then l:clearTile(xx, yy) else setTileChecked(l, xx, yy, %7) end\n"
+            "    n = n + 1\n"
+            "  end\n"
+            "end end\nresult(n)")
+            .arg(luaQuote(layer), luaQuote(stringParam(p, "from"))).arg(x).arg(y).arg(w).arg(h)
+            .arg(luaQuote(stringParam(p, "to"))), true, ctx.label);
+        QJsonObject r;
+        r.insert(L("replaced"), run.result.toInt());
+        return r;
+    });
+
+    // ---- scripting
+    s->addMethod(L("lua.exec"), L("Run Lua on the active map (global 'map', print() and result(v) are captured). "
+                                  "All changes are one undo step."), true,
+                 schemaObject(props({{"code", T("string")}}), req({"code"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const LuaRun run = runLua(doc, stringParam(p, "code"), !ctx.dryRun, ctx.label);
+        QJsonObject r;
+        r.insert(L("output"), QJsonArray::fromStringList(run.output));
+        if (!run.result.isUndefined())
+            r.insert(L("result"), run.result);
+        return r;
+    });
+}
+
+} // namespace
+
+namespace Tiled {
+namespace Internal {
+
+PzBridge::Server *startTileZedBridge(MainWindow *window)
+{
+    gWindow = window;
+    Server *server = new Server(QStringLiteral("tilezed"), 47801, window);
+    server->setMainWindow(window);
+    server->setUndoStackProvider([]() -> QUndoStack* {
+        MapDocument *doc = DocumentManager::instance()->currentDocument();
+        return doc ? doc->undoStack() : nullptr;
+    });
+    server->setCaptureProvider(captureView);
+    server->setInfoProvider([]() {
+        QJsonObject o;
+        MapDocument *doc = DocumentManager::instance()->currentDocument();
+        o.insert(QStringLiteral("activeDoc"), doc ? QDir::toNativeSeparators(doc->fileName()) : QString());
+        o.insert(QStringLiteral("docCount"), DocumentManager::instance()->documentCount());
+        return o;
+    });
+    registerMethods(server);
+    if (!server->start())
+        return server;
+    Dock *dock = new Dock(server, window);
+    window->addDockWidget(Qt::RightDockWidgetArea, dock);
+    return server;
+}
+
+} // namespace Internal
+} // namespace Tiled

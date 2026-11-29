@@ -22,6 +22,8 @@
 
 #include "commandlineparser.h"
 #include "mainwindow.h"
+#include "tilezedbridge.h"
+#include "buildingedbridge.h"
 #include "languagemanager.h"
 #include "preferences.h"
 #include "pztoolsbuild.h"
@@ -237,6 +239,7 @@ int main(int argc, char *argv[])
                 pendingBuildingFiles.append(fileName);
         });
         buildingEditor.show();
+        BuildingEditor::startBuildingEdBridge(&buildingEditor);
         buildingEditor.readSettings();
         QTimer::singleShot(0, &buildingEditor,
                            [&buildingEditor,
@@ -278,6 +281,7 @@ int main(int argc, char *argv[])
 #endif
     w.show();
 #ifdef ZOMBOID
+    startTileZedBridge(&w);
     a.setActivationWindow(&w);
     w.connect(&a, &QtSingleApplication::messageReceived, &w, qOverload<const QString&>(&MainWindow::openFile));
     w.readSettings();
