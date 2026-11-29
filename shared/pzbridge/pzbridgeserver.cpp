@@ -207,7 +207,9 @@ bool Server::start()
 
     quint16 port = mDefaultPort;
     bool ok = false;
-    const quint16 envPort = qEnvironmentVariable("PZBRIDGE_PORT").toUShort(&ok);
+    quint16 envPort = qEnvironmentVariable((QByteArrayLiteral("PZBRIDGE_PORT_") + mEditor.toUpper().toLatin1()).constData()).toUShort(&ok);
+    if (!ok || !envPort)
+        envPort = qEnvironmentVariable("PZBRIDGE_PORT").toUShort(&ok);
     if (ok && envPort)
         port = envPort;
 
@@ -666,6 +668,12 @@ void Server::pollInbox()
         const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
         mInboxInFlight.insert(path);
         if (parseError.error != QJsonParseError::NoError) {
+            // The writer may still be copying the file: retry until it has
+            // been unchanged for 5 seconds.
+            if (QFileInfo(path).lastModified().msecsTo(QDateTime::currentDateTime()) < 5000) {
+                mInboxInFlight.remove(path);
+                continue;
+            }
             finishInboxRequest(path, errorObject(QJsonValue(), ParseError, parseError.errorString()));
             continue;
         }
@@ -900,6 +908,7 @@ void Server::registerCoreMethods()
                     QJsonObject data;
                     data.insert(L("failedAt"), i);
                     data.insert(L("error"), err);
+                    data.insert(L("results"), results);
                     throw Error(e.code, QStringLiteral("Command %1 (%2) failed: %3").arg(i).arg(method, e.message), data);
                 }
                 QJsonObject r;
