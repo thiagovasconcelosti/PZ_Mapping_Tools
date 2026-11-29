@@ -1,0 +1,59 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [ia-api]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 5.14.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '5.14.2'
+          host: windows
+          target: desktop
+          arch: win64_msvc2017_64
+          cache: true
+
+      - name: MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build WorldEd
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\PZTools-build\worlded"
+          pushd "%RUNNER_TEMP%\PZTools-build\worlded"
+          qmake "%GITHUB_WORKSPACE%\WorldEd\PZWorldEd.pro" -spec win32-msvc CONFIG+=release && nmake
+          popd
+
+      - name: Build TileZed + BuildingEd
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\PZTools-build\tilezed"
+          pushd "%RUNNER_TEMP%\PZTools-build\tilezed"
+          qmake "%GITHUB_WORKSPACE%\TileZed\tiled.pro" -spec win32-msvc CONFIG+=release && nmake
+          popd
+
+      - name: Portable package
+        shell: pwsh
+        run: |
+          $b = Join-Path $env:RUNNER_TEMP 'PZTools-build'
+          $qtBin = (Get-Command qmake).Source | Split-Path -Parent
+          & .\tools\Deploy-WindowsPortableRuntime.ps1 `
+            -TileZedBuildDirectory (Join-Path $b 'tilezed') `
+            -WorldEdBuildDirectory (Join-Path $b 'worlded') `
+            -DestinationDirectory (Join-Path $env:RUNNER_TEMP "PZTools-portable") `
+            -QtBinDirectory $qtBin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PZTools-portable
+          path: ${{ runner.temp }}/PZTools-portable
