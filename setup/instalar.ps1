@@ -64,13 +64,8 @@ if (Test-Path (Join-Path $QtBin 'qmake.exe')) {
 }
 
 Step 'OpenSSL 1.1 (para o pacote portatil)'
-$ssl = Get-ChildItem -Path $QtRoot -Recurse -Filter 'libcrypto-1_1-x64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($ssl) {
-    Write-Host "Ja instalado: $($ssl.DirectoryName)"
-} else {
-    & python -m aqt install-tool windows desktop tools_openssl_x64 -O $QtRoot
-    if ($LASTEXITCODE -ne 0) { throw 'Download do OpenSSL falhou' }
-}
+$sslDir = & (Join-Path $PSScriptRoot 'obter-openssl.ps1') | Select-Object -Last 1
+Write-Host "OpenSSL em $sslDir"
 
 Step 'Pronto'
 Write-Host 'Tudo instalado. Para compilar, de duplo clique em setup\compilar.bat.' -ForegroundColor Green

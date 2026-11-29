@@ -4,6 +4,21 @@ param([string]$Out)
 $ErrorActionPreference = 'Stop'
 $Source = Split-Path -Parent $PSScriptRoot
 if (-not $Out) { $Out = Join-Path (Split-Path -Parent (Split-Path -Parent $Source)) 'work' }
+
+# qmake/nmake break on paths with spaces: build through a temporary drive letter.
+$substDrive = $null
+$root = Split-Path -Parent (Split-Path -Parent $Source)
+if ("$Source$Out" -match ' ') {
+    $used = (Get-PSDrive -PSProvider FileSystem).Name
+    $letter = @('Z','Y','X','W','V','U','T','S','R','Q','P') | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+    if (-not $letter) { throw 'Nenhuma letra de unidade livre para contornar espacos no caminho' }
+    & subst.exe "$($letter):" "$root" | Out-Null
+    $substDrive = "$($letter):"
+    $Source = $Source.Replace($root, $substDrive)
+    $Out = $Out.Replace($root, $substDrive)
+    Write-Host "Usando $substDrive para $root (caminho com espacos)"
+}
+try {
 $Build = Join-Path $Out 'PZTools-build'
 $Portable = Join-Path $Out 'PZTools-portable'
 $QtBin = 'C:\Qt\5.14.2\msvc2017_64\bin'
@@ -24,13 +39,16 @@ foreach ($t in @(@('worlded', 'WorldEd\PZWorldEd.pro'), @('tilezed', 'TileZed\ti
 }
 
 Write-Host '==> Montando pacote portatil' -ForegroundColor Cyan
-$ssl = Get-ChildItem -Path 'C:\Qt' -Recurse -Filter 'libcrypto-1_1-x64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+$sslDir = & (Join-Path $PSScriptRoot 'obter-openssl.ps1') | Select-Object -Last 1
 $deployArgs = @{
     TileZedBuildDirectory = (Join-Path $Build 'tilezed')
     WorldEdBuildDirectory = (Join-Path $Build 'worlded')
     DestinationDirectory = $Portable
     QtBinDirectory = $QtBin
 }
-if ($ssl) { $deployArgs.OpenSslDirectory = $ssl.DirectoryName }
-& (Join-Path $Source 'tools\Deploy-WindowsPortableRuntime.ps1') @args
+$deployArgs.OpenSslDirectory = $sslDir
+& (Join-Path $Source 'tools\Deploy-WindowsPortableRuntime.ps1') @deployArgs
 Write-Host "Pronto: $Portable" -ForegroundColor Green
+} finally {
+    if ($substDrive) { & subst.exe $substDrive /D | Out-Null }
+}
