@@ -228,11 +228,23 @@ QJsonValue dryRunResult(const QString &what)
     return r;
 }
 
+bool gFollowEdits = true;
+
 void centerOn(MapDocument *doc, int x, int y)
 {
     if (docs()->currentDocument() != doc)
         return;
     docs()->centerViewOn(x, y);
+}
+
+// Keeps the camera on what a remote client just changed, so a person
+// watching sees the map being built.
+void followEdit(MapDocument *doc, int x, int y)
+{
+    if (!gFollowEdits)
+        return;
+    centerOn(doc, x, y);
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
 }
 
 QImage captureView(const QJsonObject &p)
@@ -321,6 +333,7 @@ void registerMethods(Server *s)
             map->addLayer(new ObjectGroup(QStringLiteral("Lots"), 0, 0, width, height));
         MapDocument *doc = new MapDocument(map);
         gWindow->bridgeAddMapDocument(doc);
+        centerOn(doc, width / 2, height / 2);
         const QString path = p.value(L("path")).toString();
         if (!path.isEmpty()) {
             QString error;
@@ -378,6 +391,15 @@ void registerMethods(Server *s)
             doc->setCurrentLevel(intParam(p, "level"));
         centerOn(doc, intParam(p, "x"), intParam(p, "y"));
         return ok();
+    });
+    s->addMethod(L("view.follow"), L("Camera follows each edit (default on). Returns the current setting."), false,
+                 schemaObject(props({{"enabled", T("boolean", "Omit to just read")}})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        if (p.contains(L("enabled")))
+            gFollowEdits = p.value(L("enabled")).toBool();
+        QJsonObject r;
+        r.insert(L("enabled"), gFollowEdits);
+        return r;
     });
     s->addMethod(L("view.zoom"), L("Set the zoom scale (1 = 100%)."), false,
                  schemaObject(props({{"scale", T("number")}}), req({"scale"})),
@@ -457,6 +479,7 @@ void registerMethods(Server *s)
             return dryRunResult(QStringLiteral("set %1 at %2,%3 in %4").arg(tile).arg(x).arg(y).arg(layer));
         runLua(doc, QStringLiteral("setTileChecked(tileLayerNamed(%1), %2, %3, %4)")
                .arg(luaQuote(layer)).arg(x).arg(y).arg(luaQuote(tile)), true, ctx.label);
+        followEdit(doc, x, y);
         return ok();
     });
 
@@ -472,7 +495,7 @@ void registerMethods(Server *s)
         runLua(doc, QStringLiteral("local l = tileLayerNamed(%1)\n"
                                    "for yy = %3, %3 + %5 - 1 do for xx = %2, %2 + %4 - 1 do setTileChecked(l, xx, yy, %6) end end")
                .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h).arg(luaQuote(tile)), true, ctx.label);
-        centerOn(doc, x + w / 2, y + h / 2);
+        followEdit(doc, x + w / 2, y + h / 2);
         return ok();
     });
 
@@ -488,6 +511,7 @@ void registerMethods(Server *s)
             return dryRunResult(QStringLiteral("erase %1x%2 at %3,%4 in %5").arg(w).arg(h).arg(x).arg(y).arg(layer));
         runLua(doc, QStringLiteral("tileLayerNamed(%1):erase(%2, %3, %4, %5)")
                .arg(luaQuote(layer)).arg(x).arg(y).arg(w).arg(h), true, ctx.label);
+        followEdit(doc, x + w / 2, y + h / 2);
         return ok();
     });
 
