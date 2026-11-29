@@ -4,6 +4,7 @@
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
 
+#include "changetileselection.h"
 #include "documentmanager.h"
 #include "luatiled.h"
 #include "mainwindow.h"
@@ -309,6 +310,30 @@ QImage captureView(const QJsonObject &p)
     return view->viewport()->grab().toImage();
 }
 
+
+QJsonObject regionJson(const QRegion &region)
+{
+    QJsonObject o;
+    QJsonArray rects;
+    int count = 0;
+    for (const QRect &r : region) {
+        QJsonObject j;
+        j.insert(L("x"), r.x()); j.insert(L("y"), r.y());
+        j.insert(L("w"), r.width()); j.insert(L("h"), r.height());
+        rects.append(j);
+        count += r.width() * r.height();
+    }
+    const QRect b = region.boundingRect();
+    QJsonObject bounds;
+    bounds.insert(L("x"), b.x()); bounds.insert(L("y"), b.y());
+    bounds.insert(L("w"), b.width()); bounds.insert(L("h"), b.height());
+    o.insert(L("empty"), region.isEmpty());
+    o.insert(L("tileCount"), count);
+    o.insert(L("bounds"), bounds);
+    o.insert(L("rects"), rects);
+    return o;
+}
+
 void registerMethods(Server *s)
 {
     // ---- documents
@@ -438,6 +463,70 @@ void registerMethods(Server *s)
         centerOn(doc, intParam(p, "x"), intParam(p, "y"));
         return ok();
     });
+    // ---- selection (what the person selected with the Select tool)
+    s->addMethod(L("selection.get"), L("Tile selection in the active map: rects, bounds, tile count. With tiles=true also lists the tiles in it (max 4096 cells)."), false,
+                 schemaObject(props({{"tiles", T("boolean", "Include the tiles inside the selection")},
+                                     {"layer", T("string", "Only this layer (with tiles=true)")}})),
+                 [](const QJsonObject &p, Context &) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QRegion region = doc->tileSelection();
+        QJsonObject r = regionJson(region);
+        r.insert(L("level"), doc->currentLevel());
+        if (!boolParam(p, "tiles", false))
+            return r;
+        if (r.value(L("tileCount")).toInt() > 4096)
+            throw Error(InvalidParams, QStringLiteral("Selection has more than 4096 tiles; ask for a smaller one"));
+        const QString only = p.value(L("layer")).toString();
+        QJsonArray cells;
+        for (const QRect &rect : region) {
+            for (int y = rect.top(); y <= rect.bottom(); ++y) {
+                for (int x = rect.left(); x <= rect.right(); ++x) {
+                    QJsonObject cell;
+                    for (Layer *layer : doc->map()->layers()) {
+                        TileLayer *tl = layer->asTileLayer();
+                        if (!tl || (!only.isEmpty() && layer->name() != only && layer->nameWithPrefix() != only))
+                            continue;
+                        const QPoint local(x - tl->x(), y - tl->y());
+                        if (!tl->contains(local))
+                            continue;
+                        const Cell &c = tl->cellAt(local);
+                        if (c.isEmpty())
+                            continue;
+                        cell.insert(layer->nameWithPrefix(), BuildingEditor::BuildingTilesMgr::nameForTile(c.tile));
+                    }
+                    if (cell.isEmpty())
+                        continue;
+                    QJsonObject entry;
+                    entry.insert(L("x"), x); entry.insert(L("y"), y);
+                    entry.insert(L("layers"), cell);
+                    cells.append(entry);
+                }
+            }
+        }
+        r.insert(L("tiles"), cells);
+        return r;
+    });
+
+    QJsonObject rectItem = T("object", "{x, y, w, h}");
+    QJsonObject rectList = T("array", "Rectangles; empty list clears");
+    rectList.insert(L("items"), rectItem);
+    s->addMethod(L("selection.set"), L("Set the tile selection (shows on screen, undoable)."), true,
+                 schemaObject(props({{"rects", rectList}}), req({"rects"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        QRegion region;
+        for (const QJsonValue &v : p.value(L("rects")).toArray()) {
+            const QJsonObject o = v.toObject();
+            const QRect r(o.value(L("x")).toInt(), o.value(L("y")).toInt(),
+                          o.value(L("w")).toInt(1), o.value(L("h")).toInt(1));
+            checkRect(doc, r.x(), r.y(), r.width(), r.height());
+            region += r;
+        }
+        if (!ctx.dryRun)
+            doc->undoStack()->push(new ChangeTileSelection(doc, region));
+        return regionJson(region);
+    });
+
     s->addMethod(L("view.follow"), L("Camera follows each edit (default on). Returns the current setting."), false,
                  schemaObject(props({{"enabled", T("boolean", "Omit to just read")}})),
                  [](const QJsonObject &p, Context &) -> QJsonValue {
@@ -938,6 +1027,27 @@ PzBridge::Server *startTileZedBridge(MainWindow *window)
     });
     registerMethods(server);
     PzBridge::registerPathMethods(server);
+    // selection.changed event (debounced while the person drags).
+    QTimer *selectionTimer = new QTimer(server);
+    selectionTimer->setSingleShot(true);
+    selectionTimer->setInterval(250);
+    QObject::connect(selectionTimer, &QTimer::timeout, server, [server]() {
+        if (MapDocument *doc = DocumentManager::instance()->currentDocument()) {
+            QJsonObject o = regionJson(doc->tileSelection());
+            o.insert(QStringLiteral("doc"), QDir::toNativeSeparators(doc->fileName()));
+            server->emitEvent(QStringLiteral("selection.changed"), o);
+        }
+    });
+    QObject::connect(DocumentManager::instance(), &DocumentManager::currentDocumentChanged, server,
+                     [selectionTimer](MapDocument *doc) {
+        if (!doc)
+            return;
+        QObject::connect(doc, &MapDocument::tileSelectionChanged, selectionTimer,
+                         [selectionTimer]() { selectionTimer->start(); }, Qt::UniqueConnection);
+    });
+    if (MapDocument *doc = DocumentManager::instance()->currentDocument())
+        QObject::connect(doc, &MapDocument::tileSelectionChanged, selectionTimer,
+                         [selectionTimer]() { selectionTimer->start(); });
     if (!server->start())
         return server;
     Dock *dock = new Dock(server, window);
