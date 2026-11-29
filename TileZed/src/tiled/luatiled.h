@@ -426,6 +426,7 @@ public:
     QList<LuaLayer*> mRemovedLayers;
     QMap<QString,LuaLayer*> mLayerByName;
     LuaRegion mSelection;
+    bool mClipToSelection = true;
     LuaMapBmp mBmpMain;
     LuaMapBmp mBmpVeg;
 

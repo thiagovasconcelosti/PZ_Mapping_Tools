@@ -145,6 +145,7 @@ LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &
     }
     Lua::LuaScript scripter(doc->map(), cellX, cellY);
     scripter.mMap.mSelection = doc->tileSelection();
+    scripter.mMap.mClipToSelection = false;
     QString error;
     const bool ok = scripter.dostring(script, QStringLiteral("pzbridge"), error);
 

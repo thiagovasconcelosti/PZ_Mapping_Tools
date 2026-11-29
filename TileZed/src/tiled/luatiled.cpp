@@ -346,7 +346,8 @@ void LuaTileLayer::setTile(int x, int y, Tile *tile)
 {
     // Forbid changing tiles outside the current tile selection.
     // See the PaintTileLayer undo command.
-    if (mMap && !mMap->mSelection.isEmpty() && !mMap->mSelection.contains(QPoint(x, y)))
+    if (mMap && mMap->mClipToSelection && !mMap->mSelection.isEmpty()
+            && !mMap->mSelection.contains(QPoint(x, y)))
         return;
 
     initClone();
