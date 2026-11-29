@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pzed"
+version = "0.1.0"
+description = "Cliente, CLI, MCP e mock do pzbridge (TileZed/BuildingEd/WorldEd)"
+requires-python = ">=3.9"
+license = { text = "GPL-2.0-or-later" }
+
+[project.scripts]
+pzed = "pzed.cli:main"
+pzed-mcp = "pzed_mcp.server:main"
+
+[tool.setuptools]
+packages = ["pzed", "pzed_mcp"]
