@@ -1,0 +1,5371 @@
+{
+ "protocol": "0.1",
+ "errors": {
+  "-32700": "parse_error",
+  "-32600": "invalid_request",
+  "-32601": "method_not_found",
+  "-32602": "invalid_params",
+  "-32000": "unauthorized",
+  "-32001": "no_document",
+  "-32002": "not_found",
+  "-32003": "out_of_bounds",
+  "-32004": "busy",
+  "-32005": "script_error",
+  "-32006": "paused",
+  "-32010": "internal"
+ },
+ "methods": [
+  {
+   "name": "auth",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Autentica a conexão TCP (1ª mensagem). Não usado na inbox.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "app.ping",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Teste de vida.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "pong": {
+      "type": "boolean"
+     },
+     "t": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "app.info",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Editor, versão, protocolo e documentos abertos.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "editor": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "protocol": {
+      "type": "string"
+     },
+     "docs": {
+      "type": "array"
+     },
+     "activeDoc": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "app.methods",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Lista de métodos com JSON Schema (fonte para gerar ferramentas MCP).",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "methods": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.list",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Documentos abertos.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "docs": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.open",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Abre arquivo (caminho explícito, nunca diálogo).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.new",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Novo mapa .tmx (LevelIsometric). Padrão 256x256 e camadas padrão do TileZed.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+     },
+     "path": {
+      "type": "string"
+     },
+     "layers": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+      },
+      "description": "Camadas com prefixo de andar"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.save",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Salva (path opcional = salvar como).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.close",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Fecha documento.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "force": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "doc.activate",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Torna o documento ativo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "undo.undo",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Desfaz.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "steps": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "undo.redo",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Refaz.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "steps": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "undo.history",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Pilha de undo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "entries": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "undo.begin",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Abre macro de undo: tudo até undo.end vira 1 passo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "label": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "undo.end",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Fecha macro de undo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "batch",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 1,
+   "description": "Lista de comandos numa chamada = 1 passo de undo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "commands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "method"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "method": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "stopOnError": {
+      "type": "boolean"
+     },
+     "editor": {
+      "type": "string",
+      "enum": [
+       "tilezed",
+       "buildinged",
+       "worlded"
+      ],
+      "description": "Só para roteamento (CLI/inbox); o app ignora"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "commands"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "results": {
+      "type": "array"
+     },
+     "failedAt": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "action.list",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Ações do menu por nome.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "actions": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "action.trigger",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 1,
+   "description": "Dispara ação do menu (as que abrem diálogo retornam busy).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "checked": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "view.center",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Centraliza a câmera.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "view.zoom",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Zoom.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "scale": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "scale"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "view.level",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Andar visível.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "view.follow",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Câmera segue a área editada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "view.capture",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Print PNG da vista. Com path grava arquivo; sem path devolve base64.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "scale": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     "path": {
+      "type": "string"
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "png"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "pngBase64": {
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "events.subscribe",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Recebe eventos na conexão (notificações 'event').",
+   "params": {
+    "type": "object",
+    "properties": {
+     "types": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "doc.changed",
+        "doc.saved",
+        "doc.opened",
+        "error"
+       ]
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "layer.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Camadas do mapa.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "layers": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "layer.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Nova camada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "tile",
+       "object"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "layer.remove",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Remove camada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "layer.rename",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Renomeia camada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "newName": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name",
+     "newName"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "layer.visible",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Mostra/esconde camada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "visible": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name",
+     "visible"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.set",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Um tile.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.get",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Lê um tile.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "tile": {
+      "type": "string",
+      "description": "\"\" = vazio"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.fill",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Retângulo de tiles.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "w",
+     "h",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.erase",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Apaga retângulo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.line",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Linha (polilinha) de tiles.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "minItems": 1
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "points",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.polygon",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Polígono preenchido.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "minItems": 1
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "points",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.replace",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Troca tile A por B na camada (retângulo opcional; to vazio apaga).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "description": "Nome completo da camada, com andar: \"0_Floor\", \"1_Walls\""
+     },
+     "from": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "to": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "layer",
+     "from",
+     "to"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "replaced": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "tileset.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Tilesets carregados.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "tilesets": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "tileset.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Adiciona tileset ao mapa.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "tile.search",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Procura tiles vanilla por nome.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "tiles": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "bmp.paint",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Pinta BMP (regra/cor) em retângulo ou polígono.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "layer": {
+      "type": "string",
+      "enum": [
+       "main",
+       "veg"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "#rrggbb"
+     },
+     "rule": {
+      "type": "string"
+     },
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "minItems": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "bmp.rules",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Regras BMP do mapa.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "rules": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "bmp.blends",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Blends BMP do mapa.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "blends": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "bmp.apply",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Aplica BMP nas camadas de tile.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "automap.run",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Roda regras do Automapper.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "rules": {
+      "type": "string"
+     },
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "roomdef.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "RoomDef.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "rects": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x, y, w, h]"
+      },
+      "minItems": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name",
+     "level",
+     "rects"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "roomdef.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "RoomDefs.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "rooms": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "selection.set",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Seleção de tiles.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "rects": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x, y, w, h]"
+      }
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "rects"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "selection.get",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Seleção atual.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "rects": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "lot.convert",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Converte o mapa em lot.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "lua.exec",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Script Lua no mapa aberto (sem os/io por padrão), 1 passo de undo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "allowIo": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "output": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "result": {}
+    }
+   }
+  },
+  {
+   "name": "building.new",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Novo prédio .tbx.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "floors": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.resize",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Redimensiona.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.rotate",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Gira 90°.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "clockwise": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.flip",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Espelha.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "horizontal": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.properties",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Tiles padrão do prédio.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "exteriorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "interiorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "floor": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "grimeWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "door": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "doorFrame": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "window": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "curtains": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "stairs": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "roofCap": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "roofSlope": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "roofTop": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.keyValues",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Chaves do prédio.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "set": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "remove": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "floor.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Insere andar (index = level; negativo = porão).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "floor.remove",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Remove andar.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "floor.move",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Reordena andar.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "from",
+     "to"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "floor.select",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Andar atual na tela.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "room.create",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Cria cômodo (vale para todos os andares; nome único).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "exteriorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "interiorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "floor": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "grimeWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "name": {
+      "type": "string"
+     },
+     "internalName": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "room.edit",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Edita cômodo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "exteriorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "interiorWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "floor": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "grimeWall": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "room": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "Cômodo: id (de room.create) ou nome. Nome permite usar no mesmo batch"
+     },
+     "name": {
+      "type": "string"
+     },
+     "internalName": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "room"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "room.delete",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Apaga cômodo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "Cômodo: id (de room.create) ou nome. Nome permite usar no mesmo batch"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "room"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "room.paint",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Desenha cômodo na grade (rects e/ou cells). erase=true apaga.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "Cômodo: id (de room.create) ou nome. Nome permite usar no mesmo batch"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "rects": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x, y, w, h]"
+      }
+     },
+     "cells": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "erase": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "wall.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Parede solta.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "length": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "dir": {
+      "type": "string",
+      "enum": [
+       "N",
+       "W"
+      ],
+      "description": "Borda do quadrado: N (norte) ou W (oeste)"
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "length",
+     "dir"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "door.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Porta.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "dir": {
+      "type": "string",
+      "enum": [
+       "N",
+       "W"
+      ],
+      "description": "Borda do quadrado: N (norte) ou W (oeste)"
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "frame": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "dir"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "window.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Janela.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "dir": {
+      "type": "string",
+      "enum": [
+       "N",
+       "W"
+      ],
+      "description": "Borda do quadrado: N (norte) ou W (oeste)"
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "curtains": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "dir"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "stairs.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Escada (sobe para level+1).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "dir": {
+      "type": "string",
+      "enum": [
+       "N",
+       "W"
+      ],
+      "description": "Borda do quadrado: N (norte) ou W (oeste)"
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "dir"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "furniture.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Catálogo de móveis.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "furniture": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "furniture.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Móvel do catálogo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "furniture": {
+      "type": "string"
+     },
+     "orient": {
+      "type": "string",
+      "enum": [
+       "N",
+       "S",
+       "E",
+       "W"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "furniture"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "roof.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Telhado.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "capTiles": {
+      "type": "string"
+     },
+     "slopeTiles": {
+      "type": "string"
+     },
+     "topTiles": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "SlopeW",
+       "SlopeN",
+       "SlopeE",
+       "SlopeS",
+       "PeakWE",
+       "PeakNS",
+       "DormerW",
+       "DormerN",
+       "DormerE",
+       "DormerS",
+       "FlatTop",
+       "ShallowSlopeW",
+       "ShallowSlopeN",
+       "ShallowSlopeE",
+       "ShallowSlopeS",
+       "ShallowPeakWE",
+       "ShallowPeakNS",
+       "Slope30W",
+       "Slope30N",
+       "Slope30E",
+       "Slope30S",
+       "Peak30WE",
+       "Peak30NS",
+       "Peak30Quad",
+       "Dormer30W",
+       "Dormer30N",
+       "Dormer30E",
+       "Dormer30S"
+      ]
+     },
+     "depth": {
+      "type": "string",
+      "enum": [
+       "Zero",
+       "Point5",
+       "One",
+       "OnePoint5",
+       "Two",
+       "TwoPoint5",
+       "Three"
+      ]
+     },
+     "capped": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "N",
+        "S",
+        "E",
+        "W"
+       ]
+      },
+      "description": "Lados com cap (empena)"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "w",
+     "h",
+     "type"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "roof.edit",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Edita telhado.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "capTiles": {
+      "type": "string"
+     },
+     "slopeTiles": {
+      "type": "string"
+     },
+     "topTiles": {
+      "type": "string"
+     },
+     "object": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "SlopeW",
+       "SlopeN",
+       "SlopeE",
+       "SlopeS",
+       "PeakWE",
+       "PeakNS",
+       "DormerW",
+       "DormerN",
+       "DormerE",
+       "DormerS",
+       "FlatTop",
+       "ShallowSlopeW",
+       "ShallowSlopeN",
+       "ShallowSlopeE",
+       "ShallowSlopeS",
+       "ShallowPeakWE",
+       "ShallowPeakNS",
+       "Slope30W",
+       "Slope30N",
+       "Slope30E",
+       "Slope30S",
+       "Peak30WE",
+       "Peak30NS",
+       "Peak30Quad",
+       "Dormer30W",
+       "Dormer30N",
+       "Dormer30E",
+       "Dormer30S"
+      ]
+     },
+     "depth": {
+      "type": "string",
+      "enum": [
+       "Zero",
+       "Point5",
+       "One",
+       "OnePoint5",
+       "Two",
+       "TwoPoint5",
+       "Three"
+      ]
+     },
+     "capped": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "N",
+        "S",
+        "E",
+        "W"
+       ]
+      }
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "object"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "roofCorner.add",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Canto de telhado.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "capTiles": {
+      "type": "string"
+     },
+     "slopeTiles": {
+      "type": "string"
+     },
+     "topTiles": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "CornerInnerSW",
+       "CornerInnerNW",
+       "CornerInnerNE",
+       "CornerInnerSE",
+       "CornerOuterSW",
+       "CornerOuterNW",
+       "CornerOuterNE",
+       "CornerOuterSE",
+       "CornerSlope30InnerSW",
+       "CornerSlope30InnerNW",
+       "CornerSlope30InnerNE",
+       "CornerSlope30InnerSE",
+       "CornerSlope30OuterSW",
+       "CornerSlope30OuterNW",
+       "CornerSlope30OuterNE",
+       "CornerSlope30OuterSE"
+      ]
+     },
+     "depth": {
+      "type": "string",
+      "enum": [
+       "Zero",
+       "Point5",
+       "One",
+       "OnePoint5",
+       "Two",
+       "TwoPoint5",
+       "Three"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "w",
+     "h",
+     "type"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "object.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Objetos (portas, janelas, móveis, telhados...).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "objects": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "object.move",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Move objeto.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "object",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "object.delete",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Apaga objeto.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "object"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "tiles.paint",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Tiles soltos por camada do andar (Floor, Walls, Furniture...).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "layer": {
+      "type": "string",
+      "enum": [
+       "Floor",
+       "FloorGrime",
+       "FloorGrime2",
+       "FloorFurniture",
+       "Walls",
+       "WallTrim",
+       "Walls2",
+       "WallTrim2",
+       "RoofCap",
+       "RoofCap2",
+       "WallOverlay",
+       "WallOverlay2",
+       "WallGrime",
+       "WallGrime2",
+       "WallFurniture",
+       "WallFurniture2",
+       "Frames",
+       "Doors",
+       "Windows",
+       "Curtains",
+       "Furniture",
+       "Furniture2",
+       "Furniture3",
+       "Furniture4",
+       "Curtains2",
+       "WallFurniture3",
+       "WallFurniture4",
+       "WallOverlay3",
+       "WallOverlay4",
+       "Roof",
+       "Roof2",
+       "RoofTop"
+      ]
+     },
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "cells": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "layer",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "grime.paint",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Sujeira por camada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "layer": {
+      "type": "string",
+      "enum": [
+       "Floor",
+       "FloorGrime",
+       "FloorGrime2",
+       "FloorFurniture",
+       "Walls",
+       "WallTrim",
+       "Walls2",
+       "WallTrim2",
+       "RoofCap",
+       "RoofCap2",
+       "WallOverlay",
+       "WallOverlay2",
+       "WallGrime",
+       "WallGrime2",
+       "WallFurniture",
+       "WallFurniture2",
+       "Frames",
+       "Doors",
+       "Windows",
+       "Curtains",
+       "Furniture",
+       "Furniture2",
+       "Furniture3",
+       "Furniture4",
+       "Curtains2",
+       "WallFurniture3",
+       "WallFurniture4",
+       "WallOverlay3",
+       "WallOverlay4",
+       "Roof",
+       "Roof2",
+       "RoofTop"
+      ]
+     },
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "cells": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "level",
+     "layer",
+     "tile"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "template.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Modelos de prédio.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "templates": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "template.apply",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Aplica modelo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "template.fromBuilding",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Cria modelo a partir do prédio.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "export.tmx",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Exporta para .tmx.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "export.binary",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Exporta binário novo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.new",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Novo projeto .pzw.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.open",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Abre .pzw.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.resize",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Redimensiona (em células).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "height": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "cell.setMap",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": ".tmx da célula.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "path": {
+      "type": "string"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "path"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "cell.info",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Dados da célula.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "map": {
+      "type": "string"
+     },
+     "lots": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "lot.place",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Coloca .tbx/.tmx na célula.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "path": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "path",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "lot": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "lot.move",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Move lot.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "lot": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "lot",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "lot.remove",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Remove lot.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "lot": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "lot"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "road.add",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Estrada (coordenadas do mundo, em tiles).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x1": {
+      "type": "integer"
+     },
+     "y1": {
+      "type": "integer"
+     },
+     "x2": {
+      "type": "integer"
+     },
+     "y2": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "trafficLines": {
+      "type": "string",
+      "enum": [
+       "none",
+       "single",
+       "double"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x1",
+     "y1",
+     "x2",
+     "y2"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "road": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "road.edit",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Edita estrada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "road": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "x1": {
+      "type": "integer"
+     },
+     "y1": {
+      "type": "integer"
+     },
+     "x2": {
+      "type": "integer"
+     },
+     "y2": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "tile": {
+      "type": "string",
+      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+     },
+     "trafficLines": {
+      "type": "string",
+      "enum": [
+       "none",
+       "single",
+       "double"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "road"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "zone.add",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Zona (objeto do mapa).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "type",
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "zone.edit",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Edita zona.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "zone": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "zone"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  {
+   "name": "bmp.paint",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Pinta BMP do terreno da célula.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     },
+     "layer": {
+      "type": "string",
+      "enum": [
+       "main",
+       "veg"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "#rrggbb"
+     },
+     "region": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "integer"
+       },
+       "y": {
+        "type": "integer"
+       },
+       "w": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "h": {
+        "type": "integer",
+        "minimum": 1
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "w",
+       "h"
+      ]
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "minItems": 1
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cell",
+     "color"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "lots.generate",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Gera .lotheader/.lotpack.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cells": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "description": "[cx, cy] da célula"
+      }
+     },
+     "outDir": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "files": {
+      "type": "array"
+     }
+    }
+   }
+  }
+ ]
+}
