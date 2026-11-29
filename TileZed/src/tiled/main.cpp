@@ -327,14 +327,19 @@ int main(int argc, char *argv[])
         } else {
             qWarning() << "Automatic TileZed session restore skipped after "
                           "an unclean shutdown.";
-            QMessageBox::warning(
-                        &w, QObject::tr("TileZed Session Recovery"),
+            // Non-modal: a blocking box here would stall remote (pzbridge) clients.
+            QMessageBox *recovery = new QMessageBox(
+                        QMessageBox::Warning, QObject::tr("TileZed Session Recovery"),
                         QObject::tr(
                             "TileZed did not close cleanly last time.\n\n"
                             "Automatic document restoration was skipped to "
                             "avoid repeating a startup crash. Your map files "
                             "were not changed; open the required file "
-                            "manually after checking settings/logs."));
+                            "manually after checking settings/logs."),
+                        QMessageBox::Ok, &w);
+            recovery->setAttribute(Qt::WA_DeleteOnClose);
+            recovery->setModal(false);
+            recovery->show();
         }
     }
 #ifdef ZOMBOID

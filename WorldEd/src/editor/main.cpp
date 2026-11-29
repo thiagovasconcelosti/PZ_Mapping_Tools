@@ -274,15 +274,20 @@ int main(int argc, char *argv[])
             } else {
                 qWarning() << "Automatic session restore skipped after an "
                               "unclean WorldEd shutdown.";
-                QMessageBox::warning(
-                            &w, QObject::tr("WorldEd Session Recovery"),
+                // Non-modal: a blocking box here would stall remote (pzbridge) clients.
+                QMessageBox *recovery = new QMessageBox(
+                            QMessageBox::Warning, QObject::tr("WorldEd Session Recovery"),
                             QObject::tr(
                                 "WorldEd did not close cleanly last time.\n\n"
                                 "Automatic document restore was skipped to "
                                 "prevent a startup crash loop. Your project "
                                 "files were not changed. Open the required "
                                 "project manually after checking the latest "
-                                "log in settings/logs."));
+                                "log in settings/logs."),
+                            QMessageBox::Ok, &w);
+                recovery->setAttribute(Qt::WA_DeleteOnClose);
+                recovery->setModal(false);
+                recovery->show();
             }
         }
         w.readSettings();
