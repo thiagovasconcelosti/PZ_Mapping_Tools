@@ -17,6 +17,7 @@
 
 #include "layer.h"
 #include "map.h"
+#include "objectgroup.h"
 #include "tilelayer.h"
 
 #include <QApplication>
@@ -306,16 +307,22 @@ void registerMethods(Server *s)
         if (width < 1 || height < 1 || width > 4096 || height > 4096)
             throw Error(InvalidParams, QStringLiteral("width/height must be 1..4096"));
         QStringList layers;
+        bool addLots = false;
         for (const QJsonValue &v : p.value(L("layers")).toArray())
             layers << v.toString();
         if (layers.isEmpty()) {
+            // Same set and order WorldEd uses for new cells (MapBaseXML.txt).
             layers = req({"0_Floor", "0_FloorOverlay", "0_FloorOverlay2", "0_FloorOverlay3",
-                          "0_FloorOverlay4", "0_FloorOverlay5", "0_FloorOverlay6", "0_Vegetation",
-                          "0_Furniture", "0_Furniture2", "0_Curbs"});
+                          "0_FloorOverlay4", "0_FloorOverlay5", "0_FloorOverlay6", "0_Curbs",
+                          "0_Walls", "0_Walls2", "0_Furniture", "0_Furniture2", "0_Furniture3",
+                          "0_Furniture4", "0_Vegetation"});
+            addLots = true;
         }
         Map *map = new Map(Map::LevelIsometric, width, height, 64, 32);
         for (const QString &name : layers)
             map->addLayer(new TileLayer(name, 0, 0, width, height));
+        if (addLots)
+            map->addLayer(new ObjectGroup(QStringLiteral("0_Lots"), 0, 0, width, height));
         MapDocument *doc = new MapDocument(map);
         gWindow->bridgeAddMapDocument(doc);
         const QString path = p.value(L("path")).toString();
