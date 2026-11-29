@@ -59,8 +59,10 @@ if (-not $Tiles) { $Tiles = $env:PZTOOLS_TILES_DIR }
 if (-not $Tiles) {
     # Any folder holding the vanilla tile sheets (e.g. floors_exterior_street_01.png).
     $hit = Get-ChildItem -Path $root -Recurse -Depth 6 -Filter 'floors_exterior_street_01.png' -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notlike "$realPortable*" } | Select-Object -First 1
-    if ($hit) { $Tiles = $hit.DirectoryName }
+        Where-Object { $_.FullName -notlike "$realPortable*" }
+    # The editors need <Tiles>\2x (or 1x); loose PNGs elsewhere are read at the wrong scale.
+    $hit = $hit | Where-Object { $_.Directory.Name -in @('2x', '1x') } | Select-Object -First 1
+    if ($hit) { $Tiles = $hit.Directory.Parent.FullName }
 }
 $hasTiles = (Test-Path $ini) -and ((Get-Content $ini -Raw) -match '(?m)^TilesDirectory=.+')
 if ($Tiles -and -not $hasTiles) {
