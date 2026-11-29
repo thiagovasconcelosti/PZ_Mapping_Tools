@@ -75,7 +75,7 @@ void registerMethods(Server *s)
         const bool opened = gWindow->openFile(path);
         guard.stop();
         if (!opened || !docs()->currentDocument())
-            throw Error(Internal, QStringLiteral("Could not open %1 %2").arg(path, dialog));
+            throw Error(InternalError, QStringLiteral("Could not open %1 %2").arg(path, dialog));
         return docInfo(docs()->currentDocument());
     });
 
@@ -91,7 +91,7 @@ void registerMethods(Server *s)
         path = QFileInfo(path).absoluteFilePath();
         QString error;
         if (!doc->write(path, error))
-            throw Error(Internal, error);
+            throw Error(InternalError, error);
         QJsonObject r;
         r.insert(L("path"), QDir::toNativeSeparators(path));
         return r;

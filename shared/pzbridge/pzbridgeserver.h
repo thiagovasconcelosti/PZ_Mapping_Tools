@@ -37,7 +37,7 @@ enum ErrorCode {
     Busy = -32004,
     ScriptError = -32005,
     Paused = -32006,
-    Internal = -32010
+    InternalError = -32010
 };
 
 struct Error

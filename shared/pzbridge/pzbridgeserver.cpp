@@ -489,7 +489,7 @@ QJsonObject Server::handleMessage(const QJsonValue &message, Client *client)
         return errorObject(id, e.code, e.message, e.data);
     } catch (const std::exception &e) {
         emit commandFinished(method, false, QString::fromUtf8(e.what()), int(timer.elapsed()));
-        return errorObject(id, Internal, QString::fromUtf8(e.what()));
+        return errorObject(id, InternalError, QString::fromUtf8(e.what()));
     }
 }
 
@@ -602,7 +602,7 @@ QJsonValue Server::actionTrigger(const QJsonObject &params)
 {
     const QString name = stringParam(params, "name");
     if (!mMainWindow)
-        throw Error(Internal, QStringLiteral("No main window"));
+        throw Error(InternalError, QStringLiteral("No main window"));
     QAction *action = nullptr;
     for (QAction *a : mMainWindow->findChildren<QAction*>()) {
         if (a->objectName() == name) {
@@ -969,7 +969,7 @@ void Server::registerCoreMethods()
         else
             image = capture(p);
         if (image.isNull())
-            throw Error(Internal, QStringLiteral("Nothing to capture"));
+            throw Error(InternalError, QStringLiteral("Nothing to capture"));
         QJsonObject r;
         r.insert(L("width"), image.width());
         r.insert(L("height"), image.height());
@@ -977,7 +977,7 @@ void Server::registerCoreMethods()
         if (!path.isEmpty()) {
             QDir().mkpath(QFileInfo(path).absolutePath());
             if (!image.save(path, "PNG"))
-                throw Error(Internal, QStringLiteral("Could not write %1").arg(path));
+                throw Error(InternalError, QStringLiteral("Could not write %1").arg(path));
             r.insert(L("path"), QDir::toNativeSeparators(path));
         } else {
             r.insert(L("pngBase64"), pngBase64(image));

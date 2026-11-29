@@ -126,12 +126,12 @@ LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &
 {
     QTemporaryDir dir;
     if (!dir.isValid())
-        throw Error(Internal, QStringLiteral("Could not create a temporary folder"));
+        throw Error(InternalError, QStringLiteral("Could not create a temporary folder"));
     const QString path = dir.filePath(QStringLiteral("pzbridge.lua"));
     {
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-            throw Error(Internal, QStringLiteral("Could not write %1").arg(path));
+            throw Error(InternalError, QStringLiteral("Could not write %1").arg(path));
         file.write(Prelude);
         file.write(code.toUtf8());
         file.write("\n");
@@ -288,7 +288,7 @@ void registerMethods(Server *s)
             bool opened = false;
             runWithoutDialogs([&]() { opened = gWindow->openFile(path); }, &dialog);
             if (!opened || !docs()->currentDocument())
-                throw Error(Internal, dialog.isEmpty() ? QStringLiteral("Could not open %1").arg(path)
+                throw Error(InternalError, dialog.isEmpty() ? QStringLiteral("Could not open %1").arg(path)
                                                        : QStringLiteral("Could not open %1 (%2)").arg(path, dialog));
         }
         return docInfo(docs()->currentDocument());
@@ -330,7 +330,7 @@ void registerMethods(Server *s)
             QString error;
             QDir().mkpath(QFileInfo(path).absolutePath());
             if (!doc->save(QFileInfo(path).absoluteFilePath(), &error))
-                throw Error(Internal, error);
+                throw Error(InternalError, error);
         }
         return docInfo(doc);
     });
@@ -347,7 +347,7 @@ void registerMethods(Server *s)
         path = QFileInfo(path).absoluteFilePath();
         QString error;
         if (!doc->save(path, &error))
-            throw Error(Internal, error);
+            throw Error(InternalError, error);
         QJsonObject r;
         r.insert(L("path"), QDir::toNativeSeparators(path));
         return r;
