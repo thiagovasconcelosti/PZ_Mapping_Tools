@@ -19,6 +19,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2017_64
+          tools: 'tools_openssl_x64'
           cache: true
 
       - name: MSVC x64
@@ -47,11 +48,16 @@ jobs:
         run: |
           $b = Join-Path $env:RUNNER_TEMP 'PZTools-build'
           $qtBin = (Get-Command qmake).Source | Split-Path -Parent
+          $qtRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $qtBin))
+          $ssl = Get-ChildItem -Path $qtRoot, $env:IQTA_TOOLS -Recurse -Filter 'libcrypto-1_1-x64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $ssl) { throw 'OpenSSL 1.1 x64 DLLs not found' }
+          Write-Host "OpenSSL: $($ssl.DirectoryName)"
           & .\tools\Deploy-WindowsPortableRuntime.ps1 `
             -TileZedBuildDirectory (Join-Path $b 'tilezed') `
             -WorldEdBuildDirectory (Join-Path $b 'worlded') `
             -DestinationDirectory (Join-Path $env:RUNNER_TEMP "PZTools-portable") `
-            -QtBinDirectory $qtBin
+            -QtBinDirectory $qtBin `
+            -OpenSslDirectory $ssl.DirectoryName
 
       - uses: actions/upload-artifact@v4
         with:
