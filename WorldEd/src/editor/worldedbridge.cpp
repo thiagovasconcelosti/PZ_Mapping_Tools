@@ -34,7 +34,9 @@
 #include "worldcell.h"
 #include "worlddocument.h"
 #include "worldobjectvalidation.h"
+#include "worldconstants.h"
 #include "worldscene.h"
+#include "zoomable.h"
 
 #include "BuildingEditor/buildingtiles.h"
 #include "InGameMap/ingamemapfeaturegenerator.h"
@@ -1234,6 +1236,47 @@ void registerMethods(Server *s)
         return ok();
     });
 
+    s->addMethod(L("doc.close"), L("Close a document (default the active one). Closing a world also closes its cells; "
+                                   "refuses unsaved world changes unless force."), false,
+                 schemaObject(props({{"index", T("integer", "Position in doc.list; default the active document")},
+                                     {"force", T("boolean", "Close even with unsaved changes (they are lost)")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        int index = intParam(p, "index", -1);
+        if (index < 0) {
+            index = docs()->currentDocument() ? docs()->indexOf(docs()->currentDocument()) : -1;
+            if (index < 0)
+                throw Error(NoDocument, QStringLiteral("No document is open in WorldEd"));
+        }
+        if (index >= docs()->documentCount())
+            throw Error(NotFound, QStringLiteral("No such open document"));
+        Document *doc = docs()->documentAt(index);
+        WorldDocument *worldDoc = worldDocOf(doc);
+        const bool isCell = doc->asCellDocument() != nullptr;
+        if (!isCell && doc->isModified() && !boolParam(p, "force", false))
+            throw Error(Busy, QStringLiteral("Unsaved changes; save first (world.save) or pass force"));
+        QJsonObject r;
+        r.insert(L("kind"), isCell ? L("cell") : L("world"));
+        if (isCell)
+            r.insert(L("cell"), cellPos(doc->asCellDocument()->cell()));
+        else
+            r.insert(L("path"), nativePath(doc->fileName()));
+        if (ctx.dryRun) {
+            r.insert(L("dryRun"), true);
+            return r;
+        }
+        const bool wasCurrent = doc == docs()->currentDocument();
+        QList<ClosedDialog> closed;
+        runWithoutDialogs([&]() { docs()->closeDocument(index); }, &closed);
+        // Like the tab close button: closing the active cell goes back to its world.
+        if (isCell && wasCurrent && worldDoc && docs()->indexOf(worldDoc) >= 0)
+            docs()->setCurrentDocument(worldDoc);
+        r.insert(L("closed"), true);
+        r.insert(L("docCount"), docs()->documentCount());
+        if (!closed.isEmpty())
+            r.insert(L("dialogs"), closedJson(closed));
+        return r;
+    });
+
     // ---- world
     s->addMethod(L("world.new"), L("Create a world (grid of cells) and save it at path (.pzw)."), false,
                  schemaObject(props({{"path", T("string", "Absolute .pzw path")},
@@ -1418,6 +1461,47 @@ void registerMethods(Server *s)
             gFollowEdits = boolParam(p, "enabled", true);
         QJsonObject r;
         r.insert(L("enabled"), gFollowEdits);
+        return r;
+    });
+
+    s->addMethod(L("view.level"), L("Show a level in the active cell view (cell.edit opens one)."), false,
+                 schemaObject(props({{"level", T("integer", "-32..31")}}), req({"level"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        Document *doc = docs()->currentDocument();
+        if (!doc)
+            throw Error(NoDocument, QStringLiteral("No document is open in WorldEd"));
+        CellDocument *cellDoc = doc->asCellDocument();
+        if (!cellDoc)
+            throw Error(NoDocument, QStringLiteral("The active document is a world; open a cell with cell.edit first"));
+        const int level = intParam(p, "level");
+        if (level < MIN_WORLD_LEVEL || level > MAX_WORLD_LEVEL)
+            throw Error(OutOfBounds, QStringLiteral("level must be between %1 and %2").arg(MIN_WORLD_LEVEL).arg(MAX_WORLD_LEVEL));
+        if (!ctx.dryRun && cellDoc->currentLevel() != level)
+            cellDoc->setCurrentLevel(level);
+        QJsonObject r = ctx.dryRun ? dryRunResult(QStringLiteral("Show level %1").arg(level)) : ok();
+        r.insert(L("level"), level);
+        r.insert(L("cell"), cellPos(cellDoc->cell()));
+        return r;
+    });
+
+    s->addMethod(L("view.zoom"), L("Set the zoom scale of the active view, world or cell (1 = 100%)."), false,
+                 schemaObject(props({{"scale", T("number")}}), req({"scale"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        Document *doc = docs()->currentDocument();
+        if (!doc || !doc->view())
+            throw Error(NoDocument, QStringLiteral("No document view is open in WorldEd"));
+        const double scale = p.value(L("scale")).toDouble(0);
+        if (scale <= 0)
+            throw Error(InvalidParams, QStringLiteral("scale must be > 0"));
+        Zoomable *zoomable = doc->view()->zoomable();
+        if (!zoomable)
+            throw Error(InternalError, QStringLiteral("The active view cannot zoom"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Zoom to %1").arg(scale));
+        zoomable->setScale(scale);
+        QJsonObject r = ok();
+        r.insert(L("scale"), zoomable->scale());
+        r.insert(L("kind"), doc->asCellDocument() ? L("cell") : L("world"));
         return r;
     });
 
@@ -2632,6 +2716,9 @@ PzBridge::Server *startWorldEdBridge(MainWindow *window)
         }
         return files;
     });
+    // Names from the API plan for methods that were implemented under another name.
+    server->addAlias(QStringLiteral("doc.open"), QStringLiteral("world.open"));
+    server->addAlias(QStringLiteral("doc.save"), QStringLiteral("world.save"));
     if (!server->start())
         return server;
     Dock *dock = new Dock(server, window);
