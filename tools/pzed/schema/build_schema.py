@@ -335,7 +335,6 @@ APP_DIR = os.path.join(HERE, "app")   # <editor>.methods.json = result de app.me
 _ADD_RE = re.compile(r'addMethod\(\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"')
 _NAME_RE = re.compile(r'\.name\s*=\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"\s*\)')
 _DOC_HEAD_RE = re.compile(r'^\s{0,3}#{2,4}\s+`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)`')
-_DOC_ROW_RE = re.compile(r'^\s*\|\s*`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)`\s*\|')
 
 
 def _editors_with_server(repo):
@@ -390,15 +389,15 @@ def scan_sources(repo=REPO):
 
 
 def scan_docs(repo=REPO, sources=None):
-    """{método: set(editores)} citados em docs/pzbridge/*.md (títulos ou 1ª coluna de tabela)."""
+    """{método: set(editores)} com título próprio em docs/pzbridge/*.md (## `nome`)."""
     out = {}
     for f in sorted(glob.glob(os.path.join(repo, "docs", "pzbridge", "*.md"))):
         base = os.path.basename(f).lower()
         eds = [e for e in ALL if base.startswith(e)]
         with open(f, encoding="utf-8", errors="replace") as fh:
             for line in fh:
-                m_ = _DOC_HEAD_RE.match(line) or _DOC_ROW_RE.match(line)
-                if not m_:
+                m_ = _DOC_HEAD_RE.match(line)
+                if not m_ or m_.group(1) in EVENT_TYPES:
                     continue
                 name = m_.group(1)
                 guess = set(eds) or set((sources or {}).get(name, ())) or set(_editors_with_server(repo) if base == "core.md" else ())

@@ -154,7 +154,7 @@ def test_build_schema_le_app_e_docs(tmp_path):
     repo = tmp_path / "repo"
     (repo / "shared" / "pzbridge").mkdir(parents=True)
     (repo / "docs" / "pzbridge").mkdir(parents=True)
-    (repo / "docs" / "pzbridge" / "tilezed-ground.md").write_text("## `curb.draw`\n\n| `fence.draw` | x |\n")
+    (repo / "docs" / "pzbridge" / "tilezed-ground.md").write_text("## `curb.draw`\n\n### `fence.draw`\n\n| `edited` | x |\n")
     data = build_schema.build(repo=str(repo), app_dir=str(tmp_path / "nada"))
     by = {m["name"]: m for m in data["methods"]}
     assert by["curb.draw"]["generated"] == "docs" and by["fence.draw"]["editors"] == ["tilezed"]
