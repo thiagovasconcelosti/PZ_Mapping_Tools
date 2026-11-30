@@ -40,6 +40,7 @@
 #include "toolmanager.h"
 #include "world.h"
 #include "worlddocument.h"
+#include "worldedbridge.h"
 
 using namespace Tiled;
 using namespace Tiled::Internal;
@@ -185,6 +186,7 @@ int main(int argc, char *argv[])
 
     MainWindow w;
     w.show();
+    startWorldEdBridge(&w);
     w.readSettings();
 
     if (!rebuildTilesetCatalogPath.isEmpty() && !w.InitConfigFiles())

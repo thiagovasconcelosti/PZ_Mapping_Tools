@@ -186,6 +186,11 @@ public:
     };
 
     bool generateWorld(WorldDocument *worldDoc, GenerateMode mode);
+    bool generateCells(WorldDocument *worldDoc, const QList<WorldCell*> &cells);
+    bool isRunning() const { return mTimer.isActive(); }
+    QStringList failureMessages() const;
+    QList<QPoint> generatedCells256() const;
+    const LotFile::Stats &stats() const { return mStats; }
     void setHoleFillMode(HoleFillMode mode,
                          const QString &tileName = QString());
     bool generateCell(WorldCell* cell);
@@ -201,6 +206,7 @@ public:
     QString errorString() const { return mError; }
 
 signals:
+    void generationFinished();
 
 private slots:
     void workTimerTimeout();
@@ -249,6 +255,8 @@ private:
     QTimer mTimer;
     QString mError;
     bool mCancel = false;
+    bool mHeadless = false;
+    QList<WorldCell*> mHeadlessCells;
     HoleFillMode mHoleFillMode = ReportHoles;
     QString mHoleFillTileName;
     QAtomicInteger<int> mAutoFilledHoleCount = 0;

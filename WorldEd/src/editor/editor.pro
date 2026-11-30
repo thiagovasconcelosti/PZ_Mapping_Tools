@@ -4,6 +4,9 @@ include(../qtlockedfile/qtlockedfile.pri)
 include(../lua/lua.pri)
 include(../quazip-1.1/quazip/quazip.pri)
 include(../zlib/zlib.pri)
+include(../../../shared/pzbridge/pzbridge.pri)
+SOURCES += worldedbridge.cpp
+HEADERS += worldedbridge.h
 
 QT       += core gui xml network concurrent
 contains(QT_CONFIG, opengl): QT += opengl

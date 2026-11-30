@@ -130,7 +130,8 @@ bool mapReferenceIsOnlyCellContent(WorldCell *cell)
 }
 
 QSet<WorldCell*> sourceCellsForLotExport(
-        WorldDocument *worldDoc, LotFilesManager256::GenerateMode mode)
+        WorldDocument *worldDoc, LotFilesManager256::GenerateMode mode,
+        const QList<WorldCell*> &selection)
 {
     QSet<WorldCell*> result;
     if (!worldDoc || !worldDoc->world())
@@ -145,7 +146,7 @@ QSet<WorldCell*> sourceCellsForLotExport(
     }
 
     const QPoint origin = world->getGenerateLotsSettings().worldOrigin;
-    for (WorldCell *selected : worldDoc->selectedCells()) {
+    for (WorldCell *selected : selection) {
         if (!selected || selected->mapFilePath().isEmpty())
             continue;
         const QRect outputBounds = CombinedCellMaps::outputCellRect(
@@ -165,11 +166,12 @@ QSet<WorldCell*> sourceCellsForLotExport(
 }
 
 QVector<MissingCellMapReference> missingCellMapReferences(
-        WorldDocument *worldDoc, LotFilesManager256::GenerateMode mode)
+        WorldDocument *worldDoc, LotFilesManager256::GenerateMode mode,
+        const QList<WorldCell*> &selection)
 {
     QVector<MissingCellMapReference> result;
     const QSet<WorldCell*> sourceCells = sourceCellsForLotExport(
-                worldDoc, mode);
+                worldDoc, mode, selection);
     for (WorldCell *cell : sourceCells) {
         if (!cell || cell->mapFilePath().isEmpty()
                 || QFileInfo(cell->mapFilePath()).isFile())
@@ -369,8 +371,44 @@ void LotFilesManager256::stopThreads()
     }
 }
 
+bool LotFilesManager256::generateCells(WorldDocument *worldDoc, const QList<WorldCell *> &cells)
+{
+    if (mTimer.isActive()) {
+        mError = tr("Lot generation is already running.");
+        return false;
+    }
+    mHeadless = true;
+    mHeadlessCells = cells;
+    if (generateWorld(worldDoc, GenerateSelected))
+        return true;
+    mHeadless = false;
+    mHeadlessCells.clear();
+    return false;
+}
+
+QStringList LotFilesManager256::failureMessages() const
+{
+    QStringList errorList;
+    for (const GenerateCellFailure &failure : mFailures) {
+        errorList += QString(QStringLiteral("Cell %1,%2: %3")).arg(failure.cell->x()).arg(failure.cell->y()).arg(failure.error);
+    }
+    return errorList;
+}
+
+QList<QPoint> LotFilesManager256::generatedCells256() const
+{
+    QList<QPoint> cells;
+    for (const QPair<int, int> &cell : mDoneCells256)
+        cells += QPoint(cell.first, cell.second);
+    return cells;
+}
+
 bool LotFilesManager256::generateWorld(WorldDocument *worldDoc, GenerateMode mode)
 {
+    if (mTimer.isActive()) {
+        mError = tr("Lot generation is already running.");
+        return false;
+    }
     mWorldDoc = worldDoc;
     mError.clear();
     if (!resolveMissingMapReferences(mode))
@@ -428,13 +466,15 @@ bool LotFilesManager256::generateWorld(WorldDocument *worldDoc, GenerateMode mod
 
     mDialog = new ExportLotsProgressDialog(MainWindow::instance());
     ExportLotsProgressDialog& progress = *mDialog;
-    progress.setModal(true);
     mProgressDialog = &progress;
     connect(mProgressDialog, &ExportLotsProgressDialog::cancelled, this, &LotFilesManager256::cancel);
-    progress.show();
-    progress.activateWindow();
-    progress.raise();
-    qApp->processEvents(QEventLoop::ProcessEventsFlag::AllEvents);
+    if (!mHeadless) {
+        progress.setModal(true);
+        progress.show();
+        progress.activateWindow();
+        progress.raise();
+        qApp->processEvents(QEventLoop::ProcessEventsFlag::AllEvents);
+    }
     progress.setWorldSize(mCellBounds256.width(), mCellBounds256.height());
     progress.setPrompt(QLatin1String("Reading Zombie Spawn Map"));
 
@@ -491,8 +531,9 @@ bool LotFilesManager256::generateWorld(WorldDocument *worldDoc, GenerateMode mod
 
     startThreads(lotSettings.numberOfThreads);
 
+    const QList<WorldCell*> selection = mHeadless ? mHeadlessCells : worldDoc->selectedCells();
     if (mode == GenerateSelected) {
-        for (WorldCell *cell : worldDoc->selectedCells()) {
+        for (WorldCell *cell : selection) {
             if (cell->mapFilePath().isEmpty()) {
                 continue;
             }
@@ -506,7 +547,7 @@ bool LotFilesManager256::generateWorld(WorldDocument *worldDoc, GenerateMode mod
                 }
             }
         }
-        for (WorldCell *cell : worldDoc->selectedCells()) {
+        for (WorldCell *cell : selection) {
             if (mCancel) {
                 break;
             }
@@ -567,7 +608,8 @@ bool LotFilesManager256::generateWorld(WorldDocument *worldDoc, GenerateMode mod
 bool LotFilesManager256::resolveMissingMapReferences(GenerateMode mode)
 {
     const QVector<MissingCellMapReference> references =
-            missingCellMapReferences(mWorldDoc, mode);
+            missingCellMapReferences(mWorldDoc, mode,
+                                     mHeadless ? mHeadlessCells : mWorldDoc->selectedCells());
     if (references.isEmpty())
         return true;
 
@@ -588,6 +630,15 @@ bool LotFilesManager256::resolveMissingMapReferences(GenerateMode mode)
                      ? tr(" - empty except for this reference")
                      : tr(" - contains other project data"))
                 .arg(QDir::toNativeSeparators(reference.path));
+    }
+
+    if (mHeadless) {
+        mError = tr("Generate Lots found %1 missing assigned TMX file(s). "
+                    "Restore, reassign or clear these references before "
+                    "exporting.\n\n%2")
+                .arg(references.size())
+                .arg(details.join(QLatin1String("\n\n")));
+        return false;
     }
 
     if (removable.isEmpty()) {
@@ -877,7 +928,7 @@ void LotFilesManager256::updateWorkers()
     qApp->processEvents(QEventLoop::ProcessEventsFlag::AllEvents);
     mDialog->setVisible(false);
 
-    if (!mFailures.isEmpty()) {
+    if (!mFailures.isEmpty() && !mHeadless) {
         QStringList errorList;
         for (const GenerateCellFailure& failure : qAsConst(mFailures)) {
             errorList += QString(QStringLiteral("Cell %1,%2: %3")).arg(failure.cell->x()).arg(failure.cell->y()).arg(failure.error);
@@ -905,6 +956,12 @@ void LotFilesManager256::updateWorkers()
                .arg(mStats.numBuildings).arg(mStats.numRooms)
                .arg(mStats.numRoomRects).arg(mStats.numRoomObjects)
                .arg(mFailures.size());
+    if (mHeadless) {
+        mHeadless = false;
+        mHeadlessCells.clear();
+        emit generationFinished();
+        return;
+    }
     QMessageBox::information(MainWindow::instance(),
                              tr("Generate Lot Files"), stats);
 }
