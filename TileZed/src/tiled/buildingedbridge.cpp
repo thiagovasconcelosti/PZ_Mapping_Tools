@@ -4,6 +4,7 @@
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
+#include "buildingedbridge_more.h"
 
 #include "BuildingEditor/buildingdocument.h"
 #include "BuildingEditor/buildingdocumentmgr.h"
@@ -762,6 +763,7 @@ PzBridge::Server *startBuildingEdBridge(BuildingEditorWindow *window)
     });
     registerMethods(server);
     PzBridge::registerPathMethods(server);
+    registerBuildingMoreMethods(server);
     if (!server->start())
         return server;
     window->addDockWidget(Qt::RightDockWidgetArea, new Dock(server, window));

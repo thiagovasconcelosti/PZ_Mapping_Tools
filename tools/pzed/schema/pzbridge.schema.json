@@ -6517,6 +6517,28 @@
    ]
   },
   {
+   "name": "building.fromTemplate",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
    "name": "building.info",
    "editors": [
     "buildinged"
@@ -6584,6 +6606,28 @@
   },
   {
    "name": "building.setTile",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.toMap",
    "editors": [
     "buildinged"
    ],
@@ -6804,6 +6848,28 @@
   },
   {
    "name": "floor.addBelow",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "floor.copy",
    "editors": [
     "buildinged"
    ],
@@ -7421,6 +7487,50 @@
    ]
   },
   {
+   "name": "roof.delete",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "roof.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
    "name": "roof.types",
    "editors": [
     "buildinged"
@@ -7462,6 +7572,28 @@
    "generated": "source",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "room.fill",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
    ]
   },
   {
