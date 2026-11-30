@@ -13,6 +13,17 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <QPoint>
+#include <QHash>
+#include <QPair>
+
+#if QT_VERSION < QT_VERSION_CHECK(5, 15, 0)
+inline uint qHash(const QPoint &p, uint seed = 0) noexcept
+{
+    return qHash(qMakePair(p.x(), p.y()), seed);
+}
+#endif
+
 #include <initializer_list>
 #include <utility>
 
