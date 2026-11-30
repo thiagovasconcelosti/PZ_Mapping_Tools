@@ -160,3 +160,11 @@ jobs:
           python -m pzed compare --methods-dir "$GITHUB_WORKSPACE/smoke" --missing || status=$?
           python schema/build_schema.py --app-dir "$GITHUB_WORKSPACE/smoke" --check || echo "::warning::schema differs from the app list; run pzed compare --save and schema/build_schema.py"
           if [ $status -ne 0 ]; then echo "::warning::schema and app.methods differ (see above)"; fi
+      - name: app.methods lists (for syncing the schema)
+        run: |
+          for f in "$GITHUB_WORKSPACE"/smoke/*.methods.json; do
+            [ -f "$f" ] || continue
+            echo "PZB-METHODS-BEGIN $(basename "$f")"
+            python3 -c "import json,sys; print(json.dumps(json.load(open(sys.argv[1]))))" "$f"
+            echo "PZB-METHODS-END"
+          done
