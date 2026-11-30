@@ -435,6 +435,17 @@ def build(repo=REPO, app_dir=APP_DIR):
                 eds.add(e)
         return [e for e in ALL if e in eds and e in editors]
 
+    # Editors that expose a known method in their app.methods list count as
+    # editors of that method even when the hand-written entry missed them.
+    covered = {}
+    for md in methods:
+        covered.setdefault(md["name"], set()).update(md["editors"])
+    for md in methods:
+        for e in ALL:
+            if e in app and md["name"] in app[e] and e not in covered[md["name"]]:
+                covered[md["name"]].add(e)
+                md["editors"] = [x for x in ALL if x in md["editors"] or x == e]
+
     track = sources is not None or bool(app)
     if track:
         for md in methods:

@@ -319,6 +319,24 @@
    }
   },
   {
+   "description": "Close a document (default the active one). Closing a world also closes its cells; refuses unsaved world changes unless force.",
+   "mutates": false,
+   "name": "doc.close",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Close even with unsaved changes (they are lost)",
+      "type": "boolean"
+     },
+     "index": {
+      "description": "Position in doc.list; default the active document",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "description": "Create a world (grid of cells) and save it at path (.pzw).",
    "mutates": false,
    "name": "world.new",
@@ -522,6 +540,39 @@
       "type": "boolean"
      }
     },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show a level in the active cell view (cell.edit opens one).",
+   "mutates": false,
+   "name": "view.level",
+   "params": {
+    "properties": {
+     "level": {
+      "description": "-32..31",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the zoom scale of the active view, world or cell (1 = 100%).",
+   "mutates": false,
+   "name": "view.zoom",
+   "params": {
+    "properties": {
+     "scale": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "scale"
+    ],
     "type": "object"
    }
   },
@@ -1378,6 +1429,35 @@
      "reopen": {
       "description": "Reopen the saved worlds after the restart (default true)",
       "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as world.open.",
+   "mutates": false,
+   "name": "doc.open",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as world.save.",
+   "mutates": false,
+   "name": "doc.save",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
      }
     },
     "type": "object"

@@ -1703,6 +1703,108 @@
    }
   },
   {
+   "description": "Switch to an open building by index (from doc.list) or path.",
+   "mutates": false,
+   "name": "doc.activate",
+   "params": {
+    "properties": {
+     "index": {
+      "description": "Position in doc.list",
+      "type": "integer"
+     },
+     "path": {
+      "description": "Path of an open .tbx",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the active building. Refuses unsaved changes unless force.",
+   "mutates": false,
+   "name": "doc.close",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Close even with unsaved changes (they are lost)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Center the building views on a tile (optionally on another floor).",
+   "mutates": false,
+   "name": "view.center",
+   "params": {
+    "properties": {
+     "level": {
+      "description": "Floor to show; default the current one",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Views follow each edit (default on). Returns the current setting.",
+   "mutates": false,
+   "name": "view.follow",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show a floor (current level), like Up/Down Level.",
+   "mutates": false,
+   "name": "view.level",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the zoom scale of the building views (1 = 100%).",
+   "mutates": false,
+   "name": "view.zoom",
+   "params": {
+    "properties": {
+     "scale": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "scale"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "description": "Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game).",
    "mutates": false,
    "name": "app.paths",
@@ -1916,6 +2018,146 @@
     },
     "required": [
      "from"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as building.exportTmx.",
+   "mutates": false,
+   "name": "export.tmx",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Output .tmx file",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as building.exportBinary.",
+   "mutates": false,
+   "name": "export.binary",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "Output folder; default the folder of the .tbx",
+      "type": "string"
+     },
+     "name": {
+      "description": "Base name; default the .tbx name (a ba_ prefix marks a basement access building)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as roof.add.",
+   "mutates": true,
+   "name": "roofCorner.add",
+   "params": {
+    "properties": {
+     "capTiles": {
+      "description": "Entry in roof_caps; default the building RoofCap",
+      "type": "string"
+     },
+     "cappedE": {
+      "type": "boolean"
+     },
+     "cappedN": {
+      "type": "boolean"
+     },
+     "cappedS": {
+      "type": "boolean"
+     },
+     "cappedW": {
+      "type": "boolean"
+     },
+     "depth": {
+      "description": "0, 0.5, 1, 1.5, 2, 2.5 or 3; default automatic",
+      "type": "number"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "slopeTiles": {
+      "description": "Entry in roof_slopes; default the building RoofSlope",
+      "type": "string"
+     },
+     "topTiles": {
+      "description": "Entry in roof_tops; default the building RoofTop",
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h",
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as btile.paint.",
+   "mutates": true,
+   "name": "tiles.paint",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "[{x, y, tile}] instead of x/y/w/h/tile",
+      "type": "array"
+     },
+     "h": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Floor, FloorOverlay, Walls, Furniture... (btile.list shows the layers)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "tileset_index, e.g. fixtures_bathroom_01_0",
+      "type": "string"
+     },
+     "w": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer"
     ],
     "type": "object"
    }

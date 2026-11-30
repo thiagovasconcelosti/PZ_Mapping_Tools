@@ -1143,6 +1143,38 @@
    }
   },
   {
+   "description": "Without path: the map's BMP rules (file, rule and alias counts, aliases, colors per BMP). With path: load that Rules.txt into the map (BMP settings), like Import Rules in the BMP tool. One undo step.",
+   "mutates": true,
+   "name": "bmp.rules",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Rules.txt to load into the map; omit to read the current rules",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Without path: the map's BMP blends (file, count, per layer, directions). With path: load that Blends.txt into the map (BMP settings), using the map's aliases. One undo step.",
+   "mutates": true,
+   "name": "bmp.blends",
+   "params": {
+    "properties": {
+     "list": {
+      "description": "Also list every blend (layer, main, blend, dir). Default false",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Blends.txt to load into the map; omit to read the current blends",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "description": "Copy an image into BMP 0 or 1 at x,y (pixel = BMP color). Transparent pixels are skipped; colors without a rule are skipped unless allColors. One undo step.",
    "mutates": true,
    "name": "bmp.fromImage",
@@ -3354,6 +3386,59 @@
       "type": "integer"
      }
     },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as lot.fromSelection.",
+   "mutates": true,
+   "name": "lot.convert",
+   "params": {
+    "properties": {
+     "addLot": {
+      "description": "Place the new lot where the tiles were, default true",
+      "type": "boolean"
+     },
+     "emptyLevels": {
+      "description": "Keep empty upper levels, default false",
+      "type": "boolean"
+     },
+     "eraseSource": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "group": {
+      "description": "Object group for the lot; default 0_Lots",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Level of the selection; default the current level",
+      "type": "integer"
+     },
+     "levelIsometric": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "New .tmx file",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
     "type": "object"
    }
   }

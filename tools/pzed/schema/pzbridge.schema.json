@@ -325,6 +325,10 @@
     "properties": {
      "force": {
       "type": "boolean"
+     },
+     "index": {
+      "description": "Position in doc.list; default the active document",
+      "type": "integer"
      }
     },
     "required": [],
@@ -361,6 +365,7 @@
       "type": "string"
      },
      "index": {
+      "description": "Position in doc.list",
       "type": "integer"
      }
     },
@@ -1241,7 +1246,8 @@
    "name": "app.paths",
    "editors": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ],
    "mutates": false,
    "phase": 1,
@@ -1280,14 +1286,16 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
    "name": "app.setPaths",
    "editors": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ],
    "mutates": false,
    "phase": 1,
@@ -1327,14 +1335,16 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
    "name": "app.restart",
    "editors": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ],
    "mutates": false,
    "phase": 1,
@@ -1367,7 +1377,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -2204,19 +2215,19 @@
    "editors": [
     "tilezed"
    ],
-   "mutates": false,
+   "mutates": true,
    "phase": 2,
-   "description": "Regras BMP do mapa.",
+   "description": "Without path: the map's BMP rules (file, rule and alias counts, aliases, colors per BMP). With path: load that Rules.txt into the map (BMP settings), like Import Rules in the BMP tool. One undo step.",
    "params": {
     "type": "object",
     "properties": {
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "path": {
+      "description": "Rules.txt to load into the map; omit to read the current rules",
+      "type": "string"
      }
     },
     "required": [],
-    "additionalProperties": false
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -2235,19 +2246,23 @@
    "editors": [
     "tilezed"
    ],
-   "mutates": false,
+   "mutates": true,
    "phase": 2,
-   "description": "Blends BMP do mapa.",
+   "description": "Without path: the map's BMP blends (file, count, per layer, directions). With path: load that Blends.txt into the map (BMP settings), using the map's aliases. One undo step.",
    "params": {
     "type": "object",
     "properties": {
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "list": {
+      "description": "Also list every blend (layer, main, blend, dir). Default false",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Blends.txt to load into the map; omit to read the current blends",
+      "type": "string"
      }
     },
     "required": [],
-    "additionalProperties": false
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -2560,35 +2575,55 @@
    ],
    "mutates": true,
    "phase": 2,
-   "description": "Converte o mapa em lot.",
+   "description": "Same as lot.fromSelection.",
    "params": {
     "type": "object",
     "properties": {
-     "path": {
+     "addLot": {
+      "description": "Place the new lot where the tiles were, default true",
+      "type": "boolean"
+     },
+     "emptyLevels": {
+      "description": "Keep empty upper levels, default false",
+      "type": "boolean"
+     },
+     "eraseSource": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "group": {
+      "description": "Object group for the lot; default 0_Lots",
       "type": "string"
      },
-     "label": {
-      "type": "string",
-      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     "h": {
+      "type": "integer"
      },
-     "dryRun": {
-      "type": "boolean",
-      "description": "Valida e devolve o que faria, sem aplicar"
+     "level": {
+      "description": "Level of the selection; default the current level",
+      "type": "integer"
      },
-     "capture": {
-      "description": "true ou params de view.capture: devolve print após aplicar",
-      "type": [
-       "boolean",
-       "object"
-      ]
+     "levelIsometric": {
+      "description": "Default true",
+      "type": "boolean"
      },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "path": {
+      "description": "New .tmx file",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
      }
     },
-    "required": [],
-    "additionalProperties": false
+    "required": [
+     "path"
+    ],
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -3739,38 +3774,45 @@
    ],
    "mutates": true,
    "phase": 3,
-   "description": "Canto de telhado.",
+   "description": "Same as roof.add.",
    "params": {
     "type": "object",
     "properties": {
      "capTiles": {
+      "description": "Entry in roof_caps; default the building RoofCap",
       "type": "string"
      },
-     "slopeTiles": {
-      "type": "string"
+     "cappedE": {
+      "type": "boolean"
      },
-     "topTiles": {
-      "type": "string"
+     "cappedN": {
+      "type": "boolean"
+     },
+     "cappedS": {
+      "type": "boolean"
+     },
+     "cappedW": {
+      "type": "boolean"
+     },
+     "depth": {
+      "description": "0, 0.5, 1, 1.5, 2, 2.5 or 3; default automatic",
+      "type": "number"
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
      },
      "level": {
       "type": "integer",
       "description": "Andar. 0 = térreo, negativo = porão"
      },
-     "x": {
-      "type": "integer",
-      "minimum": 0
+     "slopeTiles": {
+      "description": "Entry in roof_slopes; default the building RoofSlope",
+      "type": "string"
      },
-     "y": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "w": {
-      "type": "integer",
-      "minimum": 1
-     },
-     "h": {
-      "type": "integer",
-      "minimum": 1
+     "topTiles": {
+      "description": "Entry in roof_tops; default the building RoofTop",
+      "type": "string"
      },
      "type": {
       "type": "string",
@@ -3793,47 +3835,27 @@
        "CornerSlope30OuterSE"
       ]
      },
-     "depth": {
-      "type": "string",
-      "enum": [
-       "Zero",
-       "Point5",
-       "One",
-       "OnePoint5",
-       "Two",
-       "TwoPoint5",
-       "Three"
-      ]
+     "w": {
+      "type": "integer",
+      "minimum": 1
      },
-     "label": {
-      "type": "string",
-      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     "x": {
+      "type": "integer",
+      "minimum": 0
      },
-     "dryRun": {
-      "type": "boolean",
-      "description": "Valida e devolve o que faria, sem aplicar"
-     },
-     "capture": {
-      "description": "true ou params de view.capture: devolve print após aplicar",
-      "type": [
-       "boolean",
-       "object"
-      ]
-     },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "y": {
+      "type": "integer",
+      "minimum": 0
      }
     },
     "required": [
-     "level",
-     "x",
-     "y",
-     "w",
      "h",
-     "type"
+     "type",
+     "w",
+     "x",
+     "y"
     ],
-    "additionalProperties": false
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -3850,14 +3872,36 @@
   {
    "name": "object.list",
    "editors": [
+    "tilezed",
     "buildinged"
    ],
    "mutates": false,
    "phase": 3,
-   "description": "Objects on a floor.",
+   "description": "Map objects, optionally filtered by group, type, name or a rect they touch.",
    "params": {
     "type": "object",
     "properties": {
+     "group": {
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
      "level": {
       "type": "integer",
       "description": "Andar. 0 = térreo, negativo = porão"
@@ -3875,6 +3919,7 @@
     }
    },
    "implemented": [
+    "tilezed",
     "buildinged"
    ]
   },
@@ -3966,15 +4011,28 @@
    ],
    "mutates": true,
    "phase": 3,
-   "description": "Tiles soltos por camada do andar (Floor, Walls, Furniture...).",
+   "description": "Same as btile.paint.",
    "params": {
     "type": "object",
     "properties": {
-     "level": {
-      "type": "integer",
-      "description": "Andar. 0 = térreo, negativo = porão"
+     "cells": {
+      "description": "[{x, y, tile}] instead of x/y/w/h/tile",
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      }
+     },
+     "h": {
+      "description": "default 1",
+      "type": "integer"
      },
      "layer": {
+      "description": "Floor, FloorOverlay, Walls, Furniture... (btile.list shows the layers)",
       "type": "string",
       "enum": [
        "Floor",
@@ -4011,72 +4069,29 @@
        "RoofTop"
       ]
      },
-     "region": {
-      "type": "object",
-      "properties": {
-       "x": {
-        "type": "integer"
-       },
-       "y": {
-        "type": "integer"
-       },
-       "w": {
-        "type": "integer",
-        "minimum": 1
-       },
-       "h": {
-        "type": "integer",
-        "minimum": 1
-       }
-      },
-      "required": [
-       "x",
-       "y",
-       "w",
-       "h"
-      ]
-     },
-     "cells": {
-      "type": "array",
-      "items": {
-       "type": "array",
-       "items": {
-        "type": "integer"
-       },
-       "minItems": 2,
-       "maxItems": 2
-      }
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
      },
      "tile": {
-      "type": "string",
-      "description": "Nome \"<tileset>_<index>\", ex. floors_exterior_street_01_0. \"\" = vazio"
+      "description": "tileset_index, e.g. fixtures_bathroom_01_0",
+      "type": "string"
      },
-     "label": {
-      "type": "string",
-      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     "w": {
+      "description": "default 1",
+      "type": "integer"
      },
-     "dryRun": {
-      "type": "boolean",
-      "description": "Valida e devolve o que faria, sem aplicar"
+     "x": {
+      "type": "integer"
      },
-     "capture": {
-      "description": "true ou params de view.capture: devolve print após aplicar",
-      "type": [
-       "boolean",
-       "object"
-      ]
-     },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "y": {
+      "type": "integer"
      }
     },
     "required": [
-     "level",
-     "layer",
-     "tile"
+     "layer"
     ],
-    "additionalProperties": false
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -4296,22 +4311,19 @@
    ],
    "mutates": false,
    "phase": 3,
-   "description": "Exporta para .tmx.",
+   "description": "Same as building.exportTmx.",
    "params": {
     "type": "object",
     "properties": {
      "path": {
+      "description": "Output .tmx file",
       "type": "string"
-     },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
      }
     },
     "required": [
      "path"
     ],
-    "additionalProperties": false
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -4332,22 +4344,21 @@
    ],
    "mutates": false,
    "phase": 3,
-   "description": "Exporta binário novo.",
+   "description": "Same as building.exportBinary.",
    "params": {
     "type": "object",
     "properties": {
-     "path": {
+     "dir": {
+      "description": "Output folder; default the folder of the .tbx",
       "type": "string"
      },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
+     "name": {
+      "description": "Base name; default the .tbx name (a ba_ prefix marks a basement access building)",
+      "type": "string"
      }
     },
-    "required": [
-     "path"
-    ],
-    "additionalProperties": false
+    "required": [],
+    "additionalProperties": true
    },
    "result": {
     "type": "object",
@@ -4624,33 +4635,24 @@
   {
    "name": "lot.move",
    "editors": [
+    "tilezed",
     "worlded"
    ],
    "mutates": true,
    "phase": 4,
-   "description": "Move a lot inside its cell, change its level, or move it to another cell (toCell).",
+   "description": "Move a lot to x,y and optionally to another level. One undo step.",
    "params": {
     "type": "object",
     "properties": {
-     "cell": {
-      "type": "array",
-      "items": {
-       "type": "integer"
-      },
-      "minItems": 2,
-      "maxItems": 2,
-      "description": "[cx, cy] da célula"
+     "group": {
+      "type": "string"
      },
      "index": {
       "type": "integer"
      },
      "level": {
-      "type": "integer",
-      "description": "Andar. 0 = térreo, negativo = porão"
-     },
-     "toCell": {
-      "description": "[x,y] destination cell",
-      "type": "array"
+      "description": "Move into this level's Lots group",
+      "type": "integer"
      },
      "x": {
       "type": "integer",
@@ -4659,37 +4661,7 @@
      "y": {
       "type": "integer",
       "minimum": 0
-     }
-    },
-    "required": [
-     "cell",
-     "index"
-    ],
-    "additionalProperties": true
-   },
-   "result": {
-    "type": "object",
-    "properties": {
-     "ok": {
-      "type": "boolean"
-     }
-    }
-   },
-   "implemented": [
-    "worlded"
-   ]
-  },
-  {
-   "name": "lot.remove",
-   "editors": [
-    "worlded"
-   ],
-   "mutates": true,
-   "phase": 4,
-   "description": "Remove a lot from a cell.",
-   "params": {
-    "type": "object",
-    "properties": {
+     },
      "cell": {
       "type": "array",
       "items": {
@@ -4699,12 +4671,12 @@
       "maxItems": 2,
       "description": "[cx, cy] da célula"
      },
-     "index": {
-      "type": "integer"
+     "toCell": {
+      "description": "[x,y] destination cell",
+      "type": "array"
      }
     },
     "required": [
-     "cell",
      "index"
     ],
     "additionalProperties": true
@@ -4718,6 +4690,54 @@
     }
    },
    "implemented": [
+    "tilezed",
+    "worlded"
+   ]
+  },
+  {
+   "name": "lot.remove",
+   "editors": [
+    "tilezed",
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Remove a lot by group+index, or every lot of a path. One undo step.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string"
+     },
+     "cell": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[cx, cy] da célula"
+     }
+    },
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
     "worlded"
    ]
   },
