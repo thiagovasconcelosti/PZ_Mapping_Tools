@@ -48,7 +48,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -80,7 +81,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -124,7 +126,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -153,7 +156,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -182,7 +186,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -376,7 +381,8 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "worlded"
    ]
   },
   {
@@ -414,7 +420,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -452,7 +459,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -489,7 +497,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -528,7 +537,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -562,7 +572,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -662,7 +673,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -696,7 +708,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -753,7 +766,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -799,7 +813,8 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "worlded"
    ]
   },
   {
@@ -915,7 +930,8 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "worlded"
    ]
   },
   {
@@ -1018,7 +1034,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1067,7 +1084,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1116,7 +1134,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1165,7 +1184,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1202,7 +1222,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1239,7 +1260,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1276,7 +1298,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1549,7 +1572,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -1694,7 +1718,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "layer.rename",
@@ -1749,7 +1775,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "layer.visible",
@@ -1803,7 +1831,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.set",
@@ -2139,7 +2169,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.polygon",
@@ -2207,7 +2239,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.replace",
@@ -2314,7 +2348,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tileset.add",
@@ -2363,7 +2399,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.search",
@@ -2404,7 +2442,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "bmp.paint",
@@ -2500,7 +2540,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "bmp.rules",
@@ -2627,7 +2669,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "automap.run",
@@ -2699,7 +2743,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "roomdef.add",
@@ -2767,7 +2813,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "roomdef.list",
@@ -2800,7 +2848,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "selection.set",
@@ -3081,7 +3131,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.rotate",
@@ -3128,7 +3180,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.flip",
@@ -3175,7 +3229,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.properties",
@@ -3267,7 +3323,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.keyValues",
@@ -3323,7 +3381,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "floor.add",
@@ -3421,7 +3481,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "floor.move",
@@ -3474,7 +3536,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "floor.select",
@@ -3655,7 +3719,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "room.delete",
@@ -3708,7 +3774,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "room.paint",
@@ -4487,7 +4555,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "roofCorner.add",
@@ -5011,7 +5081,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "template.list",
@@ -5091,7 +5163,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "template.fromBuilding",
@@ -5125,7 +5199,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "export.tmx",
@@ -5232,7 +5308,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "world.open",
@@ -5262,7 +5340,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "world.resize",
@@ -5317,7 +5397,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "cell.setMap",
@@ -5376,7 +5458,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "cell.info",
@@ -5419,7 +5503,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "lot.place",
@@ -5492,7 +5578,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "lot.move",
@@ -5566,7 +5654,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "lot.remove",
@@ -5626,7 +5716,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "road.add",
@@ -5703,7 +5795,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "road.edit",
@@ -5781,7 +5875,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "zone.add",
@@ -5867,7 +5963,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "zone.edit",
@@ -5953,7 +6051,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "bmp.paint",
@@ -6058,7 +6158,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
   },
   {
    "name": "lots.generate",
@@ -6102,10 +6204,364 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "basement.access",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "basement.moveAccess",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "basement.setAccess",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "blend.cleanup",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "bmp.fill",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "bmp.fromImage",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "bmp.list",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "bmp.noBlend",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "btile.erase",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "btile.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "btile.paint",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.crop",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.exportBinary",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.exportTmx",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.info",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.setKeyValues",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.setProperties",
    "editors": [
     "buildinged"
    ],
@@ -6149,6 +6605,690 @@
    ]
   },
   {
+   "name": "building.unlitRooms",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "buildings.toPng",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "cell.edit",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "cell.list",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "check.building",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "check.map",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "curb.draw",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "edge.draw",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "fence.draw",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "floor.addBelow",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "ground.styles",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "layer.move",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lot.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lot.fromSelection",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lot.list",
+   "editors": [
+    "tilezed",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed",
+    "worlded"
+   ]
+  },
+  {
+   "name": "lua.runScript",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lua.runTool",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lua.scripts",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "lua.tools",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "map.lint",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "map.offset",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "map.resize",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "map.saveImage",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "mod.export",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "object.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "object.edit",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "object.remove",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "objectgroup.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "objectgroup.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "props.get",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "props.set",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
    "name": "road.build",
    "editors": [
     "tilezed"
@@ -6168,6 +7308,138 @@
    "generated": "source",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "road.decay",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "road.intersection",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "road.list",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "road.profile",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "road.remove",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "roof.types",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
    ]
   },
   {
@@ -6237,6 +7509,380 @@
    ]
   },
   {
+   "name": "roomdef.auto",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "roomdef.merge",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "roomdef.remove",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "rooms.copy",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "rooms.cut",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "rooms.move",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "rooms.paste",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "rooms.select",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "select.unknownWalls",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "selection.copy",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "selection.paste",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "spawn.add",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "stamp.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "stamp.place",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "street.list",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "street.name",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "template.save",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
    "name": "terrain.fromBmp",
    "editors": [
     "tilezed"
@@ -6259,7 +7905,117 @@
    ]
   },
   {
+   "name": "terrain.paint",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "terrain.types",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
    "name": "tile.paint",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tile.query",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tile.restore",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tile.snapshot",
    "editors": [
     "tilezed"
    ],
@@ -6325,6 +8081,138 @@
    ]
   },
   {
+   "name": "tiles.missing",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tiles.replace",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "tileset.removeMissing",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "view.changed",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "view.diff",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "wall.path",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
    "name": "wall.rect",
    "editors": [
     "tilezed"
@@ -6344,6 +8232,182 @@
    "generated": "source",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "world.createImage",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "world.info",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "world.save",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "worldmap.generate",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "worldmap.write",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "zone.list",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "zone.remove",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "zones.toPng",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
    ]
   }
  ]

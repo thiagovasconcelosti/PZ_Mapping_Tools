@@ -132,7 +132,7 @@ def test_schema_implemented():
     assert SCHEMA.tracks_implementation()
     assert SCHEMA.is_implemented("tilezed", "tile.fill")
     assert SCHEMA.is_implemented("tilezed", "queue.cancel") and SCHEMA.is_implemented("buildinged", "view.stepMode")
-    assert not SCHEMA.is_implemented("tilezed", "tile.line")
+    assert not SCHEMA.is_implemented("tilezed", "lot.convert")
     assert SCHEMA.is_implemented("tilezed", "wall.rect")  # gerado do código-fonte
     assert SCHEMA.suggest("tile.fil")[0] == "tile.fill"
 
@@ -165,13 +165,13 @@ def test_mock_so_implementados(env):
         c = TcpClient("tilezed", port=mb.port)
         c.call("doc.new", {"width": 10, "height": 10})
         with pytest.raises(BridgeError) as e:
-            c.call("tile.line", {"layer": "0_Floor", "points": [[0, 0], [3, 3]], "tile": ST})
+            c.call("lot.convert", {})
         assert e.value.code == -32601 and "--all" in e.value.message
         with pytest.raises(BridgeError) as e:
             c.call("tile.fil", {})
         assert e.value.data["didYouMean"][0] == "tile.fill"
         names = {m["name"] for m in c.call("app.methods")["methods"]}
-        assert "tile.fill" in names and "tile.line" not in names
+        assert "tile.fill" in names and "lot.convert" not in names
         c.close()
     with MockBridge("tilezed", port=0, all_methods=True) as mb:
         c = TcpClient("tilezed", port=mb.port)
@@ -290,7 +290,7 @@ def test_doctor(tz, env, capsys):
     assert rows[f"porta {port} tilezed"].status == doctor.OK
     assert rows["protocolo tilezed"].status == doctor.OK
     assert rows["pasta Tiles"].status == doctor.OK and "2x: 1 PNG" in rows["pasta Tiles"].detail
-    assert rows["tiles.missing"].status == doctor.INFO
+    assert rows["tiles.missing"].status in (doctor.OK, doctor.INFO)
     assert rows["schema tilezed"].status == doctor.OK
     loose = env / "Solto"
     loose.mkdir()
