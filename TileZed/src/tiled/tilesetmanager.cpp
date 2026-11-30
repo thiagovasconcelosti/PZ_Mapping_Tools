@@ -443,6 +443,8 @@ TilesetManager::RescanResult TilesetManager::rescanTiles(bool reloadAll,
     }
     for (const QString &name : std::as_const(result.added))
         result.reloaded.removeAll(name);
+    for (const QString &name : std::as_const(result.missing))
+        result.reloaded.removeAll(name);
 
     // Tile properties (.tiles): mark every file as changed and apply now.
     TileDefWatcher *tileDefWatcher = BuildingEditor::getTileDefWatcher();
