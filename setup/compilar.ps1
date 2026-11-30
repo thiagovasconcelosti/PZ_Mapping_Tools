@@ -1,6 +1,10 @@
 # Builds WorldEd, TileZed and BuildingEd and assembles the portable package.
 # Output: <repo>\..\..\work\PZTools-build and ...\PZTools-portable unless -Out is given.
-param([string]$Out, [string]$Tiles)
+#   -Only tilezed|worlded   builds just that project (TileZed also builds BuildingEd)
+#   -ForceQmake             runs qmake even when no .pro/.pri changed
+#   -NoPackage              skips the portable package step
+param([string]$Out, [string]$Tiles, [ValidateSet('tilezed', 'worlded', '')][string]$Only = '',
+      [switch]$ForceQmake, [switch]$NoPackage)
 $ErrorActionPreference = 'Stop'
 $Source = Split-Path -Parent $PSScriptRoot
 if (-not $Out) { $Out = Join-Path (Split-Path -Parent (Split-Path -Parent $Source)) 'work' }
@@ -32,13 +36,44 @@ $vcvars = Join-Path $vs.Trim() 'VC\Auxiliary\Build\vcvars64.bat'
 $shim = Join-Path $PSScriptRoot 'msvc_stdext_shim.h'
 $env:CL = "/MP /FI`"$shim`""
 
-foreach ($t in @(@('worlded', 'WorldEd\PZWorldEd.pro'), @('tilezed', 'TileZed\tiled.pro'))) {
+# qmake only reruns when a .pro/.pri of the project changed (hash kept in the build folder).
+function Get-ProjectHash([string]$projectDir) {
+    $files = @(Get-ChildItem -Path (Join-Path $Source $projectDir), (Join-Path $Source 'shared') -Recurse -File -Include '*.pro', '*.pri' -ErrorAction SilentlyContinue |
+        Sort-Object FullName)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($f in $files) {
+        [void]$sb.Append($f.FullName.Substring($Source.Length)).Append('=').Append((Get-FileHash -Algorithm SHA256 $f.FullName).Hash).Append(';')
+    }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($sb.ToString())
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    return ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '')
+}
+
+$targets = @(@('worlded', 'WorldEd\PZWorldEd.pro', 'WorldEd'), @('tilezed', 'TileZed\tiled.pro', 'TileZed'))
+if ($Only) { $targets = @($targets | Where-Object { $_[0] -eq $Only }) }
+foreach ($t in $targets) {
     $dir = Join-Path $Build $t[0]
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    Write-Host "==> Compilando $($t[0])" -ForegroundColor Cyan
-    $cmd = "call `"$vcvars`" >nul && cd /d `"$dir`" && `"$QtBin\qmake.exe`" `"$Source\$($t[1])`" -spec win32-msvc CONFIG+=release && nmake /nologo"
+    $stamp = Join-Path $dir '.pro-hash'
+    $hash = Get-ProjectHash $t[2]
+    $runQmake = $ForceQmake -or -not (Test-Path (Join-Path $dir 'Makefile')) -or -not (Test-Path $stamp) -or ((Get-Content $stamp -Raw).Trim() -ne $hash)
+    $qmakeStep = if ($runQmake) { "`"$QtBin\qmake.exe`" `"$Source\$($t[1])`" -spec win32-msvc CONFIG+=release && " } else { '' }
+    Write-Host "==> Compilando $($t[0])$(if (-not $runQmake) { ' (sem qmake: nenhum .pro mudou)' })" -ForegroundColor Cyan
+    $cmd = "call `"$vcvars`" >nul && cd /d `"$dir`" && $qmakeStep nmake /nologo"
     & cmd.exe /c $cmd
-    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar $($t[0])" }
+    if ($LASTEXITCODE -ne 0) {
+        if (Test-Path $stamp) { Remove-Item $stamp -Force }
+        throw "Falha ao compilar $($t[0])"
+    }
+    if ($runQmake) { Set-Content -Path $stamp -Value $hash -Encoding ASCII }
+}
+
+$haveTileZed = Test-Path (Join-Path $Build 'tilezed\TileZed.exe')
+$haveWorldEd = Test-Path (Join-Path $Build 'worlded\PZWorldEd.exe')
+if ($NoPackage -or -not ($haveTileZed -and $haveWorldEd)) {
+    if (-not $NoPackage) { Write-Host 'Pacote portatil pulado: falta compilar o outro projeto (rode sem -Only uma vez).' -ForegroundColor Yellow }
+    Write-Host "Pronto: $Build" -ForegroundColor Green
+    return
 }
 
 Write-Host '==> Montando pacote portatil' -ForegroundColor Cyan
