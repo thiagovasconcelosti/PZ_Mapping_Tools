@@ -1077,6 +1077,8 @@ PzBridge::Server *startTileZedBridge(MainWindow *window)
     if (MapDocument *doc = DocumentManager::instance()->currentDocument())
         QObject::connect(doc, &MapDocument::tileSelectionChanged, selectionTimer,
                          [selectionTimer]() { selectionTimer->start(); });
+    // Names from the API plan for methods that were implemented under another name.
+    server->addAlias(QStringLiteral("lot.convert"), QStringLiteral("lot.fromSelection"));
     if (!server->start())
         return server;
     Dock *dock = new Dock(server, window);

@@ -2160,6 +2160,127 @@ void registerAll(Server *s)
         return r;
     });
 
+    s->addMethod(L("bmp.rules"), L("Without path: the map's BMP rules (file, rule and alias counts, aliases, colors per BMP). "
+                                   "With path: load that Rules.txt into the map (BMP settings), like Import Rules in the BMP tool. One undo step."), true,
+                 schemaObject(props({{"path", T("string", "Rules.txt to load into the map; omit to read the current rules")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QString path = stringParam(p, "path", QString());
+        Owned<BmpAlias> ownAliases;
+        Owned<BmpRule> ownRules;
+        QList<BmpAlias*> aliases = doc->map()->bmpSettings()->aliases();
+        QList<BmpRule*> rules = doc->map()->bmpSettings()->rules();
+        QString file = doc->map()->bmpSettings()->rulesFile();
+        if (!path.isEmpty()) {
+            if (!QFileInfo(path).isFile())
+                throw Error(NotFound, QStringLiteral("File not found: %1").arg(QDir::toNativeSeparators(path)));
+            BmpRulesFile rf;
+            if (!rf.read(path))
+                throw Error(InvalidParams, QStringLiteral("Error reading %1: %2").arg(QDir::toNativeSeparators(path), rf.errorString()));
+            ownAliases.list = rf.aliasesCopy();
+            ownRules.list = rf.rulesCopy();
+            aliases = ownAliases.list;
+            rules = ownRules.list;
+            file = path;
+            if (!ctx.dryRun)
+                doc->undoStack()->push(new SetBmpRules(doc, path, rf.aliasesCopy(), rf.rulesCopy()));
+        }
+        QJsonObject r;
+        r.insert(L("file"), QDir::toNativeSeparators(file));
+        r.insert(L("rules"), rules.size());
+        r.insert(L("aliasCount"), aliases.size());
+        QJsonArray aliasList;
+        for (BmpAlias *a : aliases) {
+            QJsonObject o;
+            o.insert(L("name"), a->name);
+            o.insert(L("tiles"), a->tiles.size());
+            aliasList.append(o);
+        }
+        r.insert(L("aliases"), aliasList);
+        QJsonArray colors;
+        QSet<QString> seen;
+        for (BmpRule *rule : rules) {
+            const QString key = QString::number(rule->bitmapIndex) + colorName(rule->color);
+            if (seen.contains(key))
+                continue;
+            seen.insert(key);
+            QJsonObject o;
+            o.insert(L("bmp"), rule->bitmapIndex);
+            o.insert(L("color"), colorName(rule->color));
+            o.insert(L("label"), rule->label.trimmed());
+            if (rule->obsolete) o.insert(L("obsolete"), true);
+            colors.append(o);
+        }
+        r.insert(L("colors"), colors);
+        if (!path.isEmpty()) {
+            r.insert(L("loaded"), !ctx.dryRun);
+            if (ctx.dryRun) r.insert(L("dryRun"), true);
+        }
+        return r;
+    });
+
+    s->addMethod(L("bmp.blends"), L("Without path: the map's BMP blends (file, count, per layer, directions). "
+                                    "With path: load that Blends.txt into the map (BMP settings), using the map's aliases. One undo step."), true,
+                 schemaObject(props({{"path", T("string", "Blends.txt to load into the map; omit to read the current blends")},
+                                     {"list", T("boolean", "Also list every blend (layer, main, blend, dir). Default false")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        MapDocument *doc = requireDoc();
+        const QString path = stringParam(p, "path", QString());
+        Owned<BmpBlend> ownBlends;
+        QList<BmpBlend*> blends = doc->map()->bmpSettings()->blends();
+        QString file = doc->map()->bmpSettings()->blendsFile();
+        if (!path.isEmpty()) {
+            if (!QFileInfo(path).isFile())
+                throw Error(NotFound, QStringLiteral("File not found: %1").arg(QDir::toNativeSeparators(path)));
+            BmpBlendsFile bf;
+            if (!bf.read(path, doc->map()->bmpSettings()->aliases()))
+                throw Error(InvalidParams, QStringLiteral("Error reading %1: %2").arg(QDir::toNativeSeparators(path), bf.errorString()));
+            ownBlends.list = bf.blendsCopy();
+            blends = ownBlends.list;
+            file = path;
+            if (!ctx.dryRun)
+                doc->undoStack()->push(new SetBmpBlends(doc, path, bf.blendsCopy()));
+        }
+        QJsonObject r;
+        r.insert(L("file"), QDir::toNativeSeparators(file));
+        r.insert(L("count"), blends.size());
+        QMap<QString, int> perLayer;
+        QMap<QString, int> perDir;
+        QSet<QString> mainTiles;
+        QJsonArray list;
+        const bool wantList = boolParam(p, "list", false);
+        for (BmpBlend *b : blends) {
+            perLayer[b->targetLayer]++;
+            perDir[b->dirAsString()]++;
+            mainTiles.insert(b->mainTile);
+            if (wantList) {
+                QJsonObject o;
+                o.insert(L("layer"), b->targetLayer);
+                o.insert(L("main"), b->mainTile);
+                o.insert(L("blend"), b->blendTile);
+                o.insert(L("dir"), b->dirAsString());
+                if (!b->ExclusionList.isEmpty()) o.insert(L("exclude"), QJsonArray::fromStringList(b->ExclusionList));
+                if (!b->exclude2.isEmpty()) o.insert(L("exclude2"), QJsonArray::fromStringList(b->exclude2));
+                list.append(o);
+            }
+        }
+        QJsonObject layers;
+        for (auto it = perLayer.constBegin(); it != perLayer.constEnd(); ++it)
+            layers.insert(it.key(), it.value());
+        QJsonObject dirs;
+        for (auto it = perDir.constBegin(); it != perDir.constEnd(); ++it)
+            dirs.insert(it.key(), it.value());
+        r.insert(L("layers"), layers);
+        r.insert(L("directions"), dirs);
+        r.insert(L("mainTiles"), mainTiles.size());
+        if (wantList) r.insert(L("blends"), list);
+        if (!path.isEmpty()) {
+            r.insert(L("loaded"), !ctx.dryRun);
+            if (ctx.dryRun) r.insert(L("dryRun"), true);
+        }
+        return r;
+    });
+
     s->addMethod(L("bmp.fromImage"), L("Copy an image into BMP 0 or 1 at x,y (pixel = BMP color). Transparent pixels are skipped; colors "
                                        "without a rule are skipped unless allColors. One undo step."), true,
                  schemaObject(props({{"bmp", T("integer")}, {"path", T("string", "PNG/BMP file")},
