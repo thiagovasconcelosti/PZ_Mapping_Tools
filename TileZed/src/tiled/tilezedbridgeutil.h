@@ -1,16 +1,25 @@
 #ifndef TILEZEDBRIDGEUTIL_H
 #define TILEZEDBRIDGEUTIL_H
 
+#include "pzbridgeserver.h"
+
+#include <QApplication>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QRect>
+#include <QRegion>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
+#include <QWidget>
 
 #include <initializer_list>
 #include <utility>
 
 namespace Tiled {
 namespace Internal {
+class DocumentManager;
+class MainWindow;
 class MapDocument;
 }
 }
@@ -20,9 +29,30 @@ namespace TileZedUtil {
 
 QString L(const char *s);
 
+extern Tiled::Internal::MainWindow *gWindow;
+extern bool gFollowEdits;
+
+Tiled::Internal::DocumentManager *docs();
 Tiled::Internal::MapDocument *requireDoc();
 
 QString luaQuote(const QString &s);
+
+template <typename F>
+void runWithoutDialogs(F f, QString *closedTitle)
+{
+    QTimer guard;
+    guard.setInterval(50);
+    QObject::connect(&guard, &QTimer::timeout, [closedTitle]() {
+        if (QWidget *modal = QApplication::activeModalWidget()) {
+            if (closedTitle)
+                *closedTitle = modal->windowTitle();
+            modal->close();
+        }
+    });
+    guard.start();
+    f();
+    guard.stop();
+}
 
 struct LuaRun
 {
@@ -38,9 +68,17 @@ QJsonObject T(const char *type, const char *description = nullptr);
 
 void checkRect(Tiled::Internal::MapDocument *doc, int x, int y, int w, int h);
 QJsonValue dryRunResult(const QString &what);
+
+void centerOn(Tiled::Internal::MapDocument *doc, int x, int y);
 void followEdit(Tiled::Internal::MapDocument *doc, int x, int y);
 
-} // namespace TileZedUtil
-} // namespace PzBridge
+QJsonObject regionJson(const QRegion &region);
+
+void noteEdit(const QRect &rect, int level = -1);
+QRect lastEditRect();
+int lastEditLevel();
+
+}
+}
 
 #endif // TILEZEDBRIDGEUTIL_H
