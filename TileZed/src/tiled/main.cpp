@@ -209,7 +209,12 @@ int main(int argc, char *argv[])
         while (a.isRunning() && waited.elapsed() < 20000)
             QThread::msleep(200);
     }
-    if (buildingEditorMode && a.isRunning()) {
+    // PZTOOLS_NEW_INSTANCE=1: never hand the files to an editor that is
+    // already open (which made this process exit right away); open a
+    // separate instance instead.
+    const bool handOff =
+            qEnvironmentVariable("PZTOOLS_NEW_INSTANCE") != QLatin1String("1");
+    if (buildingEditorMode && handOff && a.isRunning()) {
         const QStringList fileNames = commandLine.filesToOpen();
         bool delivered = fileNames.isEmpty()
                 ? a.sendMessage(QString())
@@ -278,8 +283,11 @@ int main(int argc, char *argv[])
         });
         return a.exec();
     }
-    if (a.isRunning()) {
+    if (handOff && a.isRunning()) {
         if (!commandLine.filesToOpen().isEmpty()) {
+            qInfo() << "TileZed is already open: sending the files to it and"
+                       " exiting (set PZTOOLS_NEW_INSTANCE=1 for a separate"
+                       " instance)" << commandLine.filesToOpen();
             foreach (const QString &fileName, commandLine.filesToOpen())
                 a.sendMessage(fileName);
             return 0;
