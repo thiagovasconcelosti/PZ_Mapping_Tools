@@ -3,8 +3,9 @@
   python -m pzed.mock                     # os 3 editores, portas 47801-47803
   python -m pzed.mock --editor tilezed --port 0 --inbox work
 
-TileZed tem modelo real (camadas, tiles, undo, print PNG). BuildingEd/WorldEd
-guardam cada comando válido como objeto, com ids, para testar lotes.
+TileZed tem modelo real (camadas, tiles, undo, print PNG). WorldEd tem modelo de
+células (mapa por célula, lots, propriedades, Generate Lots com arquivos falsos).
+BuildingEd guarda cada comando válido como objeto, com ids, para testar lotes.
 """
 import argparse
 import base64
@@ -248,10 +249,21 @@ class MockEditor:
                              floors=p.get("floors", 1))
 
     def m_world_new(self, p):
-        return self._add_doc(p.get("path") or self._new_name("pzw"), width=p["width"], height=p["height"])
+        return self._add_doc(p.get("path") or self._new_name("pzw"), **new_world(p["width"], p["height"]))
 
     def m_world_open(self, p):
-        return self.m_doc_open(p)
+        path = p["path"]
+        if path in self.docs:
+            self.active = path
+            return dict(self._world_info(self.docs[path]), doc=path, alreadyOpen=True)
+        if path.endswith(".mockjson") and os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                st = json.load(f)
+            self._add_doc(path)
+            self.docs[path].state = dict(new_world(st.get("width", 4), st.get("height", 4)), **st)
+        else:
+            self._add_doc(path, **new_world(4, 4))
+        return dict(self._world_info(self.docs[path]), doc=path, alreadyOpen=False)
 
     def m_doc_save(self, p):
         d = self.doc(p)
@@ -532,6 +544,146 @@ class MockEditor:
         if not p["code"].strip():
             raise E("script_error", "script vazio", {"output": ""})
         return {"output": ["(mock) Lua não é executado no servidor falso"]}
+
+    # ----- WorldEd -----
+    def _world(self, p):
+        d = self.doc(p)
+        if "cells" not in d.state:
+            raise E("no_document", "o documento ativo não é um mundo")
+        return d
+
+    @staticmethod
+    def _cell(d, x, y):
+        st = d.state
+        if not (0 <= x < st["width"] and 0 <= y < st["height"]):
+            raise E("out_of_bounds", f"Cell {x},{y} is outside the world ({st['width']}x{st['height']})")
+        return st["cells"].setdefault(f"{x},{y}", {"map": "", "lots": []})
+
+    @staticmethod
+    def _rect(d, p):
+        st = d.state
+        x, y, w, h = p.get("rect") or [0, 0, st["width"], st["height"]]
+        if w <= 0 or h <= 0:
+            raise E("invalid_params", "rect w and h must be positive")
+        return range(max(0, y), min(st["height"], y + h)), range(max(0, x), min(st["width"], x + w))
+
+    def _cell_json(self, d, x, y):
+        c = d.state["cells"].get(f"{x},{y}", {"map": "", "lots": []})
+        x0, y0 = d.state["settings"]["worldOrigin"]
+        o = {"x": x, "y": y, "display": [x + x0, y + y0], "map": c["map"], "lots": len(c["lots"]), "objects": 0}
+        if c["map"]:
+            o["mapExists"] = os.path.isfile(c["map"])
+        return o
+
+    def _world_info(self, d):
+        st = d.state
+        cells = st["cells"].values()
+        return {"path": d.path, "modified": d.modified, "active": d.path == self.active,
+                "width": st["width"], "height": st["height"], "gridFormat": st["gridFormat"],
+                "cellSize": st["cellSize"], "cellsWithMap": sum(1 for c in cells if c["map"]),
+                "lots": sum(len(c["lots"]) for c in cells), "objects": 0, "roads": 0, "selectedCells": [],
+                "generateLots": dict(st["settings"])}
+
+    def m_world_save(self, p):
+        return self.m_doc_save(p)
+
+    def m_world_info(self, p):
+        d = self._world(p)
+        return dict(self._world_info(d), openWorlds=[k for k, v in self.docs.items() if "cells" in v.state])
+
+    def m_world_cells(self, p):
+        d = self._world(p)
+        rows, cols = self._rect(d, p)
+        cells = [self._cell_json(d, x, y) for y in rows for x in cols
+                 if p.get("all") or d.state["cells"].get(f"{x},{y}", {}).get("map")]
+        return {"width": d.state["width"], "height": d.state["height"], "count": len(cells), "cells": cells}
+
+    def m_cell_setMap(self, p):
+        d = self._world(p)
+        c = self._cell(d, p["x"], p["y"])
+        tmx = os.path.abspath(p["tmx"])
+        if not os.path.isfile(tmx):
+            raise E("not_found", f"File not found: {tmx}")
+        if not tmx.lower().endswith(".tmx"):
+            raise E("invalid_params", f"Expected a .tmx file: {tmx}")
+        prev, c["map"] = c["map"], tmx
+        return {"ok": True, "x": p["x"], "y": p["y"], "map": tmx, "previous": prev}
+
+    def m_cell_clearMap(self, p):
+        d = self._world(p)
+        c = self._cell(d, p["x"], p["y"])
+        prev, c["map"] = c["map"], ""
+        return {"ok": True, "x": p["x"], "y": p["y"], "previous": prev, "cleared": bool(prev)}
+
+    def m_world_lots(self, p):
+        d = self._world(p)
+        rows, cols = self._rect(d, p)
+        lots = [dict(lot, index=i, cell=[x, y]) for y in rows for x in cols
+                for i, lot in enumerate(d.state["cells"].get(f"{x},{y}", {}).get("lots", []))]
+        return {"count": len(lots), "lots": lots}
+
+    def m_cell_lots(self, p):
+        d = self._world(p)
+        self._cell(d, p["x"], p["y"])
+        c = d.state["cells"][f"{p['x']},{p['y']}"]
+        return dict(self._cell_json(d, p["x"], p["y"]), lots=[dict(lot, index=i) for i, lot in enumerate(c["lots"])])
+
+    def m_world_properties(self, p):
+        d = self._world(p)
+        props = d.state["properties"]
+        r = {k: copy.deepcopy(props.get(k, [])) for k in ("definitions", "enums", "templates")}
+        if "x" in p or "y" in p:
+            c = self._cell(d, p.get("x", -1), p.get("y", -1))
+            r["cell"] = {"x": p["x"], "y": p["y"], "properties": c.get("properties", []),
+                         "templates": c.get("templates", [])}
+        return r
+
+    def m_world_generateLots(self, p):
+        d = self._world(p)
+        st = d.state
+        if p["cells"] == "all":
+            wanted = [tuple(map(int, k.split(","))) for k, c in sorted(st["cells"].items()) if c["map"]]
+        else:
+            wanted = [tuple(xy) for xy in p["cells"]]
+        cells, skipped = [], []
+        for x, y in wanted:
+            c = self._cell(d, x, y)
+            if not c["map"]:
+                skipped.append([x, y])
+            elif [x, y] not in cells:
+                cells.append([x, y])
+        if not cells:
+            raise E("invalid_params", "None of the cells has a .tmx assigned", {"skippedNoMap": skipped})
+        settings = dict(st["settings"], **p.get("settings", {}))
+        if not settings["exportDir"] or not os.path.isdir(settings["exportDir"]):
+            raise E("invalid_params", f"Export directory does not exist: '{settings['exportDir']}'. "
+                                      "Pass settings.exportDir.")
+        if not settings["zombieSpawnMap"] or not os.path.isfile(settings["zombieSpawnMap"]):
+            raise E("invalid_params", f"Zombie spawn map not found: '{settings['zombieSpawnMap']}'. "
+                                      "Pass settings.zombieSpawnMap.")
+        if p.get("fillHoles") == "tile" and not p.get("fillTile"):
+            raise E("invalid_params", "fillHoles tile needs fillTile")
+        st["settings"] = settings
+        ox, oy = settings["worldOrigin"]
+        out, files = [], []
+        for x, y in cells:
+            cx, cy = x + ox, y + oy
+            out.append([cx, cy])
+            for name in (f"{cx}_{cy}.lotheader", f"world_{cx}_{cy}.lotpack", f"chunkdata_{cx}_{cy}.bin"):
+                path = os.path.join(settings["exportDir"], name)
+                with open(path, "wb") as f:
+                    f.write(b"mock")
+                files.append(path)
+        return {"ok": True, "cells": cells, "outputCells": out, "skippedNoMap": skipped,
+                "exportDir": settings["exportDir"], "files": sorted(files), "failures": [],
+                "stats": {"buildings": 0, "rooms": 0, "roomRects": 0, "roomObjects": 0}}
+
+
+def new_world(width, height):
+    return {"width": width, "height": height, "gridFormat": "native-256", "cellSize": 256, "cells": {},
+            "settings": {"exportDir": "", "zombieSpawnMap": "", "tileDefFolder": "", "worldOrigin": [0, 0],
+                         "numberOfThreads": 1, "preservePlacedTrees": False, "exportTextSources": False},
+            "properties": {"definitions": [], "enums": [], "templates": []}}
 
 
 def _pack(st):

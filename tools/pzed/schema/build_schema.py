@@ -260,10 +260,48 @@ m("export.binary", BE, "Exporta binário novo.", {"path": STR}, ["path"], obj(pa
 P4 = 4
 m("world.new", WE, "Novo projeto .pzw.", {"width": POS, "height": POS, "path": STR}, ["width", "height"],
   obj(doc=STR), phase=P4)
-m("world.open", WE, "Abre .pzw.", {"path": STR}, ["path"], obj(doc=STR), phase=P4)
+WCELL = {"x": dict(NAT, description="Coluna da célula (coordenada do projeto)"),
+         "y": dict(NAT, description="Linha da célula (coordenada do projeto)")}
+WRECT = dict(RECT, description="[x, y, w, h] em células, coordenadas do projeto")
+LOTS_SETTINGS = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"exportDir": STR, "zombieSpawnMap": STR, "tileDefFolder": STR,
+                   "worldOrigin": dict(CELL, description="[x, y] origem do mundo em células"),
+                   "numberOfThreads": POS, "preservePlacedTrees": BOOL, "exportTextSources": BOOL},
+    "description": "Altera GenerateLotsSettings do projeto (1 passo de undo) antes de gerar",
+}
+m("world.open", WE, "Abre .pzw (ou ativa se já aberto).", {"path": STR}, ["path"],
+  obj(doc=STR, alreadyOpen=BOOL, width=INT, height=INT), phase=P4)
+m("world.save", WE, "Salva o .pzw (path opcional = salvar como).", {"path": STR}, result=obj(path=STR, warning=STR),
+  phase=P4)
+m("world.info", WE, "Tamanho, formato da grade, contagens e GenerateLotsSettings do mundo.",
+  result=obj(path=STR, modified=BOOL, width=INT, height=INT, gridFormat=STR, cellSize=INT, cellsWithMap=INT,
+             lots=INT, objects=INT, selectedCells={"type": "array"}, generateLots={"type": "object"},
+             openWorlds={"type": "array"}), phase=P4)
+m("world.cells", WE, "Células e o .tmx de cada uma (só as com mapa, salvo all:true).",
+  {"rect": WRECT, "all": BOOL}, result=obj(width=INT, height=INT, count=INT, cells={"type": "array"}), phase=P4)
+m("cell.setMap", WE, "Atribui um .tmx existente à célula (1 passo de undo).",
+  dict(WCELL, tmx=dict(STR, description="Caminho de um .tmx existente")), ["x", "y", "tmx"],
+  obj(ok=BOOL, map=STR, previous=STR), True, P4)
+m("cell.clearMap", WE, "Tira o .tmx da célula; lots e objetos ficam (1 passo de undo).", WCELL, ["x", "y"],
+  obj(ok=BOOL, cleared=BOOL, previous=STR), True, P4)
+m("world.lots", WE, "Todos os lots (.tbx/.tmx colocados nas células), opcionalmente num retângulo de células.",
+  {"rect": WRECT}, result=obj(count=INT, lots={"type": "array"}), phase=P4)
+m("cell.lots", WE, "Lots de uma célula, na ordem de desenho (x, y em tiles dentro da célula).", WCELL, ["x", "y"],
+  obj(map=STR, lots={"type": "array"}), phase=P4)
+m("world.generateLots", WE, "Gera .lotheader/.lotpack/chunkdata sem diálogo; espera terminar e devolve os arquivos.",
+  {"cells": {"type": ["array", "string"], "items": CELL, "pattern": "^all$",
+             "description": '[[x, y], ...] em coordenadas do projeto, ou "all" (todas as células com mapa)'},
+   "settings": LOTS_SETTINGS,
+   "fillHoles": {"type": "string", "enum": ["report", "nearest", "tile"], "description": "Buracos no piso. Padrão report"},
+   "fillTile": dict(TILE, description="Tile usado quando fillHoles = tile")},
+  ["cells"], obj(ok=BOOL, cells={"type": "array"}, outputCells={"type": "array"}, files={"type": "array"},
+                 failures={"type": "array"}, stats={"type": "object"}, exportDir=STR), True, P4)
+m("world.properties", WE, "Definições, enums e templates de propriedades; com x, y também as da célula.",
+  WCELL, result=obj(definitions={"type": "array"}, enums={"type": "array"}, templates={"type": "array"},
+                    cell={"type": "object"}), phase=P4)
 m("world.resize", WE, "Redimensiona (em células).", {"width": POS, "height": POS}, ["width", "height"],
   OK, True, P4)
-m("cell.setMap", WE, ".tmx da célula.", {"cell": CELL, "path": STR}, ["cell", "path"], OK, True, P4)
 m("cell.info", WE, "Dados da célula.", {"cell": CELL}, ["cell"], obj(map=STR, lots={"type": "array"}), phase=P4)
 m("lot.place", WE, "Coloca .tbx/.tmx na célula.", {"cell": CELL, "path": STR, "x": NAT, "y": NAT, "level": LEVEL},
   ["cell", "path", "x", "y"], obj(lot=INT), True, P4)
@@ -286,8 +324,6 @@ m("zone.edit", WE, "Edita zona.",
 m("bmp.paint", WE, "Pinta BMP do terreno da célula.",
   {"cell": CELL, "layer": {"type": "string", "enum": ["main", "veg"]}, "color": COLOR, "region": REGION,
    "points": POINTS}, ["cell", "color"], obj(count=INT), True, P4)
-m("lots.generate", WE, "Gera .lotheader/.lotpack.", {"cells": {"type": "array", "items": CELL}, "outDir": STR},
-  result=obj(files={"type": "array"}), phase=P4)
 
 
 def build():

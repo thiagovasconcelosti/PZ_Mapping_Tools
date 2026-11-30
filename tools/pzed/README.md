@@ -69,8 +69,12 @@ python -m pzed mock                  # 3 editores, portas 47801-47803
 python -m pzed mock --inbox          # + inbox em <work>
 ```
 
-TileZed: camadas, tiles, undo, batch, dryRun, print PNG (cores por tileset). BuildingEd/WorldEd:
+TileZed: camadas, tiles, undo, batch, dryRun, print PNG (cores por tileset). WorldEd: células com
+mapa, lots, propriedades e `world.generateLots` (grava arquivos falsos no exportDir). BuildingEd:
 valida e guarda cada comando com id. Testes: `python -m pytest tests`.
+
+WorldEd escuta na porta 47803 (ou `PZBRIDGE_PORT_WORLDED`); o cliente acha a porta pela descoberta
+`%APPDATA%\pzbridge\worlded.json`.
 
 ## Mudar o schema
 

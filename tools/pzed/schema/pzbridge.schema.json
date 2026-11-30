@@ -4517,7 +4517,7 @@
    ],
    "mutates": false,
    "phase": 4,
-   "description": "Abre .pzw.",
+   "description": "Abre .pzw (ou ativa se já aberto).",
    "params": {
     "type": "object",
     "properties": {
@@ -4535,6 +4535,547 @@
     "properties": {
      "doc": {
       "type": "string"
+     },
+     "alreadyOpen": {
+      "type": "boolean"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.save",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Salva o .pzw (path opcional = salvar como).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "warning": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.info",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Tamanho, formato da grade, contagens e GenerateLotsSettings do mundo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "modified": {
+      "type": "boolean"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "gridFormat": {
+      "type": "string"
+     },
+     "cellSize": {
+      "type": "integer"
+     },
+     "cellsWithMap": {
+      "type": "integer"
+     },
+     "lots": {
+      "type": "integer"
+     },
+     "objects": {
+      "type": "integer"
+     },
+     "selectedCells": {
+      "type": "array"
+     },
+     "generateLots": {
+      "type": "object"
+     },
+     "openWorlds": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.cells",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Células e o .tmx de cada uma (só as com mapa, salvo all:true).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "rect": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "[x, y, w, h] em células, coordenadas do projeto"
+     },
+     "all": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "width": {
+      "type": "integer"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "cells": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "cell.setMap",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Atribui um .tmx existente à célula (1 passo de undo).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Coluna da célula (coordenada do projeto)"
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Linha da célula (coordenada do projeto)"
+     },
+     "tmx": {
+      "type": "string",
+      "description": "Caminho de um .tmx existente"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "tmx"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "map": {
+      "type": "string"
+     },
+     "previous": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "cell.clearMap",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Tira o .tmx da célula; lots e objetos ficam (1 passo de undo).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Coluna da célula (coordenada do projeto)"
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Linha da célula (coordenada do projeto)"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "cleared": {
+      "type": "boolean"
+     },
+     "previous": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.lots",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Todos os lots (.tbx/.tmx colocados nas células), opcionalmente num retângulo de células.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "rect": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "[x, y, w, h] em células, coordenadas do projeto"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "count": {
+      "type": "integer"
+     },
+     "lots": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "cell.lots",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Lots de uma célula, na ordem de desenho (x, y em tiles dentro da célula).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Coluna da célula (coordenada do projeto)"
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Linha da célula (coordenada do projeto)"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "map": {
+      "type": "string"
+     },
+     "lots": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.generateLots",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": true,
+   "phase": 4,
+   "description": "Gera .lotheader/.lotpack/chunkdata sem diálogo; espera terminar e devolve os arquivos.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "cells": {
+      "type": [
+       "array",
+       "string"
+      ],
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "description": "[cx, cy] da célula"
+      },
+      "pattern": "^all$",
+      "description": "[[x, y], ...] em coordenadas do projeto, ou \"all\" (todas as células com mapa)"
+     },
+     "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "exportDir": {
+        "type": "string"
+       },
+       "zombieSpawnMap": {
+        "type": "string"
+       },
+       "tileDefFolder": {
+        "type": "string"
+       },
+       "worldOrigin": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "minItems": 2,
+        "maxItems": 2,
+        "description": "[x, y] origem do mundo em células"
+       },
+       "numberOfThreads": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "preservePlacedTrees": {
+        "type": "boolean"
+       },
+       "exportTextSources": {
+        "type": "boolean"
+       }
+      },
+      "description": "Altera GenerateLotsSettings do projeto (1 passo de undo) antes de gerar"
+     },
+     "fillHoles": {
+      "type": "string",
+      "enum": [
+       "report",
+       "nearest",
+       "tile"
+      ],
+      "description": "Buracos no piso. Padrão report"
+     },
+     "fillTile": {
+      "type": "string",
+      "description": "Tile usado quando fillHoles = tile"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "cells"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "cells": {
+      "type": "array"
+     },
+     "outputCells": {
+      "type": "array"
+     },
+     "files": {
+      "type": "array"
+     },
+     "failures": {
+      "type": "array"
+     },
+     "stats": {
+      "type": "object"
+     },
+     "exportDir": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "world.properties",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 4,
+   "description": "Definições, enums e templates de propriedades; com x, y também as da célula.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "x": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Coluna da célula (coordenada do projeto)"
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Linha da célula (coordenada do projeto)"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "definitions": {
+      "type": "array"
+     },
+     "enums": {
+      "type": "array"
+     },
+     "templates": {
+      "type": "array"
+     },
+     "cell": {
+      "type": "object"
      }
     }
    }
@@ -4581,64 +5122,6 @@
     "required": [
      "width",
      "height"
-    ],
-    "additionalProperties": false
-   },
-   "result": {
-    "type": "object",
-    "properties": {
-     "ok": {
-      "type": "boolean"
-     }
-    }
-   }
-  },
-  {
-   "name": "cell.setMap",
-   "editors": [
-    "worlded"
-   ],
-   "mutates": true,
-   "phase": 4,
-   "description": ".tmx da célula.",
-   "params": {
-    "type": "object",
-    "properties": {
-     "cell": {
-      "type": "array",
-      "items": {
-       "type": "integer"
-      },
-      "minItems": 2,
-      "maxItems": 2,
-      "description": "[cx, cy] da célula"
-     },
-     "path": {
-      "type": "string"
-     },
-     "label": {
-      "type": "string",
-      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
-     },
-     "dryRun": {
-      "type": "boolean",
-      "description": "Valida e devolve o que faria, sem aplicar"
-     },
-     "capture": {
-      "description": "true ou params de view.capture: devolve print após aplicar",
-      "type": [
-       "boolean",
-       "object"
-      ]
-     },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
-     }
-    },
-    "required": [
-     "cell",
-     "path"
     ],
     "additionalProperties": false
    },
@@ -5320,49 +5803,6 @@
     "properties": {
      "count": {
       "type": "integer"
-     }
-    }
-   }
-  },
-  {
-   "name": "lots.generate",
-   "editors": [
-    "worlded"
-   ],
-   "mutates": false,
-   "phase": 4,
-   "description": "Gera .lotheader/.lotpack.",
-   "params": {
-    "type": "object",
-    "properties": {
-     "cells": {
-      "type": "array",
-      "items": {
-       "type": "array",
-       "items": {
-        "type": "integer"
-       },
-       "minItems": 2,
-       "maxItems": 2,
-       "description": "[cx, cy] da célula"
-      }
-     },
-     "outDir": {
-      "type": "string"
-     },
-     "doc": {
-      "type": "string",
-      "description": "Caminho do documento alvo. Padrão: ativo"
-     }
-    },
-    "required": [],
-    "additionalProperties": false
-   },
-   "result": {
-    "type": "object",
-    "properties": {
-     "files": {
-      "type": "array"
      }
     }
    }

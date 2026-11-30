@@ -153,6 +153,125 @@ def test_buildinged_generico(env):
         c.close()
 
 
+# ---------- WorldEd ----------
+
+def test_worlded_porta(env, monkeypatch):
+    from pzed.client import resolve_port
+    from pzed.schema import PORTS
+    assert PORTS["worlded"] == 47803
+    assert resolve_port("worlded") == 47803
+    monkeypatch.setenv("PZBRIDGE_PORT_WORLDED", "47999")
+    assert resolve_port("worlded") == 47999
+    monkeypatch.delenv("PZBRIDGE_PORT_WORLDED")
+    with MockBridge("worlded", port=0) as mb:
+        c = TcpClient("worlded")  # porta vem da descoberta (worlded.json)
+        assert c.port == mb.port
+        assert c.call("app.info")["editor"] == "worlded"
+        names = {m["name"] for m in c.call("app.methods")["methods"]}
+        assert {"world.open", "world.save", "world.info", "world.cells", "cell.setMap", "cell.clearMap",
+                "world.lots", "cell.lots", "world.generateLots", "world.properties",
+                "undo.undo", "view.capture"} <= names
+        c.close()
+    for n in ("world.cells", "cell.setMap", "world.generateLots", "world.properties"):
+        assert SCHEMA.default_editor(n) == "worlded"
+
+
+def test_worlded_schema():
+    ok = {"cells": [[0, 0], [1, 2]], "fillHoles": "nearest"}
+    assert SCHEMA.validate("worlded", "world.generateLots", ok) == []
+    assert SCHEMA.validate("worlded", "world.generateLots", {"cells": "all"}) == []
+    assert SCHEMA.validate("worlded", "world.generateLots", {"cells": "todas"})
+    assert SCHEMA.validate("worlded", "world.generateLots", {"cells": [[0]]})
+    assert SCHEMA.validate("worlded", "world.generateLots", {"cells": "all", "settings": {"outDir": "x"}})
+    assert SCHEMA.validate("worlded", "cell.setMap", {"x": 0, "y": 0})
+    assert SCHEMA.validate("worlded", "cell.setMap", {"x": 0, "y": 0, "tmx": "a.tmx"}) == []
+    assert SCHEMA.validate("worlded", "world.cells", {"rect": [0, 0, 2]})
+    assert "não existe no tilezed" in SCHEMA.validate("tilezed", "world.cells", {})[0]
+
+
+def test_worlded_fluxo(env):
+    maps = env / "maps"
+    maps.mkdir()
+    for n in ("a.tmx", "b.tmx"):
+        (maps / n).write_text("<map/>")
+    (maps / "spawn.png").write_bytes(b"png")
+    out = env / "lots"
+    out.mkdir()
+    world = env / "mundo.mockjson"
+    world.write_text(json.dumps({"width": 3, "height": 2, "cells": {
+        "1,1": {"map": str(maps / "b.tmx"), "lots": [
+            {"map": "casa.tbx", "x": 10, "y": 20, "level": 0, "width": 12, "height": 9}]}},
+        "properties": {"definitions": [{"name": "Zone", "default": "", "description": "", "enum": "ZoneTypes"}],
+                       "enums": [{"name": "ZoneTypes", "values": ["Forest", "Farm"], "multi": False}],
+                       "templates": []}}))
+    with MockBridge("worlded", port=0) as mb:
+        c = TcpClient("worlded", port=mb.port)
+        with pytest.raises(BridgeError) as e:
+            c.call("world.info")
+        assert e.value.code == -32001
+        r = c.call("world.open", {"path": str(world)})
+        assert (r["width"], r["height"], r["alreadyOpen"]) == (3, 2, False)
+        assert c.call("world.open", {"path": str(world)})["alreadyOpen"] is True
+
+        info = c.call("world.info")
+        assert info["cellsWithMap"] == 1 and info["lots"] == 1 and info["gridFormat"] == "native-256"
+        assert c.call("cell.setMap", {"x": 0, "y": 0, "tmx": str(maps / "a.tmx")})["ok"]
+        cells = c.call("world.cells")["cells"]
+        assert [(k["x"], k["y"]) for k in cells] == [(0, 0), (1, 1)]
+        assert cells[0]["map"] == str(maps / "a.tmx") and cells[0]["mapExists"] is True
+        assert c.call("world.cells", {"rect": [1, 0, 2, 2]})["count"] == 1
+        assert c.call("world.cells", {"all": True})["count"] == 6
+
+        assert c.call("cell.lots", {"x": 1, "y": 1})["lots"][0]["map"] == "casa.tbx"
+        lots = c.call("world.lots")["lots"]
+        assert lots == [{"map": "casa.tbx", "x": 10, "y": 20, "level": 0, "width": 12, "height": 9,
+                         "index": 0, "cell": [1, 1]}]
+        assert c.call("world.lots", {"rect": [0, 0, 1, 1]})["count"] == 0
+
+        props = c.call("world.properties", {"x": 1, "y": 1})
+        assert props["enums"][0]["values"] == ["Forest", "Farm"] and props["cell"]["properties"] == []
+
+        for bad, code in (({"x": 5, "y": 0, "tmx": str(maps / "a.tmx")}, -32003),
+                          ({"x": 0, "y": 1, "tmx": str(maps / "nao.tmx")}, -32002),
+                          ({"x": 0, "y": 1, "tmx": str(maps / "spawn.png")}, -32602)):
+            with pytest.raises(BridgeError) as e:
+                c.call("cell.setMap", bad)
+            assert e.value.code == code
+
+        assert c.call("cell.clearMap", {"x": 0, "y": 0})["cleared"] is True
+        assert c.call("world.cells")["count"] == 1
+        c.call("undo.undo")
+        assert c.call("world.cells")["count"] == 2
+
+        with pytest.raises(BridgeError) as e:
+            c.call("world.generateLots", {"cells": [[2, 0]]})
+        assert e.value.code == -32602 and e.value.data["skippedNoMap"] == [[2, 0]]
+        with pytest.raises(BridgeError) as e:
+            c.call("world.generateLots", {"cells": "all"})
+        assert "Export directory" in e.value.message
+
+        dry = c.call("world.generateLots", {"cells": "all", "dryRun": True})
+        assert dry["dryRun"] is True and not os.listdir(out)
+
+        settings = {"exportDir": str(out), "zombieSpawnMap": str(maps / "spawn.png"), "worldOrigin": [10, 20]}
+        r = c.call("world.generateLots", {"cells": [[1, 1], [2, 0]], "settings": settings})
+        assert r["ok"] and r["cells"] == [[1, 1]] and r["skippedNoMap"] == [[2, 0]]
+        assert r["outputCells"] == [[11, 21]]
+        assert sorted(os.path.basename(f) for f in r["files"]) == [
+            "11_21.lotheader", "chunkdata_11_21.bin", "world_11_21.lotpack"]
+        assert all(os.path.exists(f) for f in r["files"])
+        assert c.call("world.info")["generateLots"]["worldOrigin"] == [10, 20]
+
+        r = c.call("world.generateLots", {"cells": "all"})
+        assert r["outputCells"] == [[10, 20], [11, 21]] and len(r["files"]) == 6
+
+        saved = env / "salvo.mockjson"
+        assert c.call("world.save", {"path": str(saved)})["path"] == str(saved)
+        assert saved.exists()
+        assert c.call("view.capture")["width"] > 0
+        c.close()
+
+
 # ---------- inbox ----------
 
 def test_inbox(tz, env):
@@ -213,7 +332,7 @@ def test_mcp_tools():
     assert "tilezed_bmp_paint" in tools and "worlded_bmp_paint" in tools  # params diferentes
     assert "editor" in tools["view_capture"]["tool"]["inputSchema"]["properties"]
     assert "editor" not in tools["tile_fill"]["tool"]["inputSchema"]["properties"]
-    assert len(build_tools(SCHEMA, ["worlded"], [4])) < 20
+    assert len(build_tools(SCHEMA, ["worlded"], [4])) < 30
 
 
 def _rpc(srv, method, params=None, rid=1):
