@@ -3,6 +3,8 @@
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
+#include "tilezedbridgeutil.h"
+#include "tilezeddata.h"
 
 #include "changetileselection.h"
 #include "documentmanager.h"
@@ -48,7 +50,8 @@ using namespace Tiled;
 using namespace Tiled::Internal;
 using namespace PzBridge;
 
-namespace {
+namespace PzBridge {
+namespace TileZedUtil {
 
 QString L(const char *s) { return QString::fromLatin1(s); }
 
@@ -82,24 +85,6 @@ QString luaQuote(const QString &s)
     return out;
 }
 
-// Runs closing any dialog the call opens, so the bridge never waits on a click.
-template <typename F>
-void runWithoutDialogs(F f, QString *closedTitle)
-{
-    QTimer guard;
-    guard.setInterval(50);
-    QObject::connect(&guard, &QTimer::timeout, [closedTitle]() {
-        if (QWidget *modal = QApplication::activeModalWidget()) {
-            if (closedTitle)
-                *closedTitle = modal->windowTitle();
-            modal->close();
-        }
-    });
-    guard.start();
-    f();
-    guard.stop();
-}
-
 static const char *Prelude =
         "__pzb_out = {}\n"
         "__pzb_result = nil\n"
@@ -126,12 +111,6 @@ static const char *Prelude =
         "function setTileChecked(layer, x, y, name)\n"
         "  if not layer:setTileByName(x, y, name) then error('tile not found or out of bounds: ' .. name) end\n"
         "end\n";
-
-struct LuaRun
-{
-    QStringList output;
-    QJsonValue result;
-};
 
 LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &undoText)
 {
@@ -176,28 +155,23 @@ LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &
         data.insert(L("error"), error);
         throw Error(ScriptError, error.isEmpty() ? QStringLiteral("Lua script failed") : error, data);
     }
-    if (apply)
+    if (apply) {
+        QRegion altered;
+        int alteredLevel = -1;
+        for (Lua::LuaLayer *ll : scripter.mMap.mLayers) {
+            if (Lua::LuaTileLayer *tl = ll->asTileLayer()) {
+                if (tl->mOrig && !tl->mAltered.isEmpty()) {
+                    altered += tl->mAltered;
+                    if (alteredLevel < 0)
+                        alteredLevel = tl->mOrig->level();
+                }
+            }
+        }
         gWindow->ApplyScriptChanges(doc, undoText, &scripter.mMap);
+        if (!altered.isEmpty())
+            noteEdit(altered.boundingRect(), alteredLevel);
+    }
     return run;
-}
-
-QJsonObject docInfo(MapDocument *doc)
-{
-    QJsonObject o;
-    o.insert(L("path"), QDir::toNativeSeparators(doc->fileName()));
-    o.insert(L("modified"), !doc->undoStack()->isClean());
-    o.insert(L("active"), doc == docs()->currentDocument());
-    o.insert(L("width"), doc->map()->width());
-    o.insert(L("height"), doc->map()->height());
-    o.insert(L("level"), doc->currentLevel());
-    return o;
-}
-
-QJsonObject ok()
-{
-    QJsonObject r;
-    r.insert(L("ok"), true);
-    return r;
 }
 
 QJsonObject props(std::initializer_list<std::pair<const char *, QJsonObject>> list)
@@ -216,7 +190,7 @@ QStringList req(std::initializer_list<const char *> list)
     return r;
 }
 
-QJsonObject T(const char *type, const char *description = nullptr)
+QJsonObject T(const char *type, const char *description)
 {
     return schemaType(type, description ? L(description) : QString());
 }
@@ -240,6 +214,93 @@ QJsonValue dryRunResult(const QString &what)
 }
 
 bool gFollowEdits = true;
+
+void centerOn(MapDocument *doc, int x, int y)
+{
+    if (docs()->currentDocument() != doc)
+        return;
+    docs()->centerViewOn(x, y);
+}
+
+// Keeps the camera on what a remote client just changed, so a person
+// watching sees the map being built.
+void followEdit(MapDocument *doc, int x, int y)
+{
+    if (!gFollowEdits)
+        return;
+    centerOn(doc, x, y);
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
+}
+
+QJsonObject regionJson(const QRegion &region)
+{
+    QJsonObject o;
+    QJsonArray rects;
+    int count = 0;
+    for (const QRect &r : region) {
+        QJsonObject j;
+        j.insert(L("x"), r.x()); j.insert(L("y"), r.y());
+        j.insert(L("w"), r.width()); j.insert(L("h"), r.height());
+        rects.append(j);
+        count += r.width() * r.height();
+    }
+    const QRect b = region.boundingRect();
+    QJsonObject bounds;
+    bounds.insert(L("x"), b.x()); bounds.insert(L("y"), b.y());
+    bounds.insert(L("w"), b.width()); bounds.insert(L("h"), b.height());
+    o.insert(L("empty"), region.isEmpty());
+    o.insert(L("tileCount"), count);
+    o.insert(L("bounds"), bounds);
+    o.insert(L("rects"), rects);
+    return o;
+}
+
+QRect gLastEdit;
+int gLastEditLevel = -1;
+
+void noteEdit(const QRect &rect, int level)
+{
+    if (rect.isEmpty())
+        return;
+    gLastEdit = rect;
+    gLastEditLevel = level;
+}
+
+QRect lastEditRect()
+{
+    return gLastEdit;
+}
+
+int lastEditLevel()
+{
+    return gLastEditLevel;
+}
+
+} // namespace TileZedUtil
+} // namespace PzBridge
+
+namespace {
+
+using namespace PzBridge::TileZedUtil;
+
+QJsonObject docInfo(MapDocument *doc)
+{
+    QJsonObject o;
+    o.insert(L("path"), QDir::toNativeSeparators(doc->fileName()));
+    o.insert(L("modified"), !doc->undoStack()->isClean());
+    o.insert(L("active"), doc == docs()->currentDocument());
+    o.insert(L("width"), doc->map()->width());
+    o.insert(L("height"), doc->map()->height());
+    o.insert(L("level"), doc->currentLevel());
+    return o;
+}
+
+QJsonObject ok()
+{
+    QJsonObject r;
+    r.insert(L("ok"), true);
+    return r;
+}
 
 QHash<QRgb, QStringList> rulesPalette()
 {
@@ -278,29 +339,14 @@ QHash<QRgb, QStringList> rulesPalette()
     return palette;
 }
 
-void centerOn(MapDocument *doc, int x, int y)
-{
-    if (docs()->currentDocument() != doc)
-        return;
-    docs()->centerViewOn(x, y);
-}
-
-// Keeps the camera on what a remote client just changed, so a person
-// watching sees the map being built.
-void followEdit(MapDocument *doc, int x, int y)
-{
-    if (!gFollowEdits)
-        return;
-    centerOn(doc, x, y);
-    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
-}
-
 QImage captureView(const QJsonObject &p)
 {
     MapDocument *doc = docs()->currentDocument();
     MapView *view = docs()->currentMapView();
     if (!doc || !view)
         return gWindow ? gWindow->grab().toImage() : QImage();
+    if (p.value(L("region")).toString() == L("changed"))
+        return captureChangedView(p);
     if (p.contains(L("level")))
         doc->setCurrentLevel(p.value(L("level")).toInt());
     if (p.contains(L("x")) && p.contains(L("y"))) {
@@ -311,29 +357,6 @@ QImage captureView(const QJsonObject &p)
     return view->viewport()->grab().toImage();
 }
 
-
-QJsonObject regionJson(const QRegion &region)
-{
-    QJsonObject o;
-    QJsonArray rects;
-    int count = 0;
-    for (const QRect &r : region) {
-        QJsonObject j;
-        j.insert(L("x"), r.x()); j.insert(L("y"), r.y());
-        j.insert(L("w"), r.width()); j.insert(L("h"), r.height());
-        rects.append(j);
-        count += r.width() * r.height();
-    }
-    const QRect b = region.boundingRect();
-    QJsonObject bounds;
-    bounds.insert(L("x"), b.x()); bounds.insert(L("y"), b.y());
-    bounds.insert(L("w"), b.width()); bounds.insert(L("h"), b.height());
-    o.insert(L("empty"), region.isEmpty());
-    o.insert(L("tileCount"), count);
-    o.insert(L("bounds"), bounds);
-    o.insert(L("rects"), rects);
-    return o;
-}
 
 void registerMethods(Server *s)
 {
@@ -1002,6 +1025,7 @@ void registerMethods(Server *s)
             r.insert(L("result"), run.result);
         return r;
     });
+    registerDataMethods(s);
 }
 
 } // namespace
