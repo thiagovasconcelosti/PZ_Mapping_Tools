@@ -192,6 +192,7 @@ Params: `group` and `index`, or `path` (removes every lot that uses the file). R
 
 ### lot.fromSelection
 This is "Convert Selection To Lot" without the dialog.
+`lot.convert` (the plan name) is an alias of this method.
 
 Params: `path` (a new .tmx), a rect (default: the tile selection), `level`, `levelIsometric` (true), `emptyLevels` (false), `eraseSource` (true), `addLot` (true), `group`.
 

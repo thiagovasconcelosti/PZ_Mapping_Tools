@@ -132,7 +132,8 @@ def test_schema_implemented():
     assert SCHEMA.tracks_implementation()
     assert SCHEMA.is_implemented("tilezed", "tile.fill")
     assert SCHEMA.is_implemented("tilezed", "queue.cancel") and SCHEMA.is_implemented("buildinged", "view.stepMode")
-    assert not SCHEMA.is_implemented("tilezed", "lot.convert")
+    assert SCHEMA.is_implemented("tilezed", "lot.convert")  # alias of lot.fromSelection
+    assert not SCHEMA.is_implemented("worlded", "tile.fill")
     assert SCHEMA.is_implemented("tilezed", "wall.rect")  # gerado do código-fonte
     assert SCHEMA.suggest("tile.fil")[0] == "tile.fill"
 
@@ -161,7 +162,12 @@ def test_build_schema_le_app_e_docs(tmp_path):
 
 
 def test_mock_so_implementados(env):
-    with MockBridge("tilezed", port=0) as mb:
+    # Every planned method exists in the apps now; mark one as missing to test the refusal.
+    data = json.loads(json.dumps(SCHEMA.data))
+    for md in data["methods"]:
+        if md["name"] == "lot.convert":
+            md["implemented"] = []
+    with MockBridge("tilezed", schema=Schema(data), port=0) as mb:
         c = TcpClient("tilezed", port=mb.port)
         c.call("doc.new", {"width": 10, "height": 10})
         with pytest.raises(BridgeError) as e:

@@ -219,3 +219,36 @@ Issue types: `noFloorTile` (room square with no floor tile, the gap the magenta 
 
 ### building.unlitRooms
 Params: `highlight?` (turns Highlight Unlit Rooms on/off). Returns `{count, unlit: [{level, room, name, internalName, bounds, cells}]}`, one entry per floor and connected part of a room with no light switch (lighting_indoor_01 switches), like Highlight Unlit Rooms.
+
+## Documents and view
+
+### doc.activate
+Params: `index` (position in `doc.list`) or `path`. Returns `{index, path, modified, active, level, floors}`.
+
+```json
+{"method": "doc.activate", "params": {"index": 1}}
+```
+
+### doc.close
+Closes the active building. Params: `force?` (close with unsaved changes; they are lost). Without `force`, a modified building answers `Busy`. Returns `{closed, docCount, active?}`.
+
+### view.center
+Params: `x`, `y`, `level?` (also switches to that floor). Centers every view that shows the building. Returns `{ok, level}`.
+
+```json
+{"method": "view.center", "params": {"x": 10, "y": 6, "level": 1}}
+```
+
+### view.follow
+Params: `enabled?` (omit to read). When on (default), the views center on the area each edit changed. Returns `{enabled}`.
+
+### view.level
+Params: `level`. Shows that floor (current level), like Up/Down Level. Returns `{ok, level, floors}`.
+
+### view.zoom
+Params: `scale` (1 = 100%). Applies to the views that show the building. Returns `{ok, scale, views}`.
+
+## Plan names (aliases)
+
+Same method, second name: `export.tmx` = `building.exportTmx`, `export.binary` = `building.exportBinary`,
+`roofCorner.add` = `roof.add` (corner types `CornerInner*`, `CornerOuter*`, `CornerSlope30*`), `tiles.paint` = `btile.paint`.

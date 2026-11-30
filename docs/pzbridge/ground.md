@@ -88,6 +88,29 @@ Returns `{type, bmp, color, pixels, bounds}`.
 {"method": "bmp.fill", "params": {"bmp": 0, "x": 120, "y": 80, "type": "Light Grass"}}
 ```
 
+### bmp.rules
+
+Without `path`: the map's BMP rules. With `path`: loads that Rules.txt into the
+map (BMP settings), like Import Rules in the BMP tool; one undo step, `dryRun`
+reads and checks the file only. Params: `path?`.
+Returns `{file, rules, aliasCount, aliases: [{name, tiles}], colors: [{bmp, color, label, obsolete?}], loaded?}`
+(`colors` has one entry per BMP + color).
+
+```json
+{"method": "bmp.rules", "params": {"path": "C:/maps/MyTown/Rules.txt"}}
+```
+
+### bmp.blends
+
+Without `path`: the map's BMP blends. With `path`: loads that Blends.txt into the
+map using the map's aliases (load the rules first); one undo step. Params:
+`path?`, `list?` (also list each blend). Returns
+`{file, count, layers: {layer: n}, directions: {dir: n}, mainTiles, blends?: [{layer, main, blend, dir, exclude?, exclude2?}], loaded?}`.
+
+```json
+{"method": "bmp.blends", "params": {"list": true}}
+```
+
 ### bmp.fromImage
 
 Copies an image into a BMP at `x, y` (default 0, 0). Transparent pixels are

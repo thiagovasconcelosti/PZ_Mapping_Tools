@@ -333,6 +333,7 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 APP_DIR = os.path.join(HERE, "app")   # <editor>.methods.json = result de app.methods (CI ou pzed compare --save)
 
 _ADD_RE = re.compile(r'addMethod\(\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"')
+_ALIAS_RE = re.compile(r'addAlias\(\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"')
 _NAME_RE = re.compile(r'\.name\s*=\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"\s*\)')
 _DOC_HEAD_RE = re.compile(r'^\s{0,3}#{2,4}\s+`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)`')
 
@@ -380,7 +381,7 @@ def scan_sources(repo=REPO):
             continue
         with open(f, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-        names = set(_ADD_RE.findall(text)) | set(_NAME_RE.findall(text))
+        names = set(_ADD_RE.findall(text)) | set(_NAME_RE.findall(text)) | set(_ALIAS_RE.findall(text))
         if f.replace(os.sep, "/").endswith("shared/pzbridge/pzbridgeserver.cpp"):
             names |= {"auth", "events.subscribe"}
         for n in names:

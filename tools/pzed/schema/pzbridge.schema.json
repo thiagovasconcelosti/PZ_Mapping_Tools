@@ -222,7 +222,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -305,7 +306,8 @@
    },
    "implemented": [
     "tilezed",
-    "buildinged"
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -337,7 +339,9 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -373,6 +377,7 @@
    },
    "implemented": [
     "tilezed",
+    "buildinged",
     "worlded"
    ]
   },
@@ -736,6 +741,7 @@
    },
    "implemented": [
     "tilezed",
+    "buildinged",
     "worlded"
    ]
   },
@@ -771,7 +777,9 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -806,7 +814,9 @@
     }
    },
    "implemented": [
-    "tilezed"
+    "tilezed",
+    "buildinged",
+    "worlded"
    ]
   },
   {
@@ -840,6 +850,7 @@
    },
    "implemented": [
     "tilezed",
+    "buildinged",
     "worlded"
    ]
   },
@@ -2215,7 +2226,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "bmp.blends",
@@ -2244,7 +2257,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "bmp.apply",
@@ -2583,7 +2598,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "lua.exec",
@@ -3826,7 +3843,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "object.list",
@@ -4067,7 +4086,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "grime.paint",
@@ -4300,7 +4321,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "export.binary",
@@ -4334,7 +4357,9 @@
      }
     }
    },
-   "implemented": []
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "world.new",

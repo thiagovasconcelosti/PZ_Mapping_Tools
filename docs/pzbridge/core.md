@@ -151,5 +151,6 @@ When on, the area of each `edited` event flashes on the map for `ms`.
 * `app.info` adds `stepMode`, `queued` and `lastEdited {x,y,w,h,level}`.
 * `Server` API for handlers: `Context::changed` / `changedLevel`, `noteEdited()`, `lastEditedRect()`,
   `validateParams()`, `suggestMethods()`, `hasMethod()`, `cancelAll()`, `setStepMode()`, `approveStep()`,
-  `setControlArea()`, `saveSession()`, `setSessionHandlers()`; signals `edited`, `progress`,
+  `setControlArea()`, `saveSession()`, `setSessionHandlers()`, `addAlias(alias, target)` (copy of a
+  method under a second name, description "Same as <target>."); signals `edited`, `progress`,
   `stepWaiting`, `stepModeChanged`, `cancelled`.

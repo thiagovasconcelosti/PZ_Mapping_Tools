@@ -32,9 +32,11 @@ Conventions:
 |---|---|---|
 | `doc.list` | — | `{documents:[{index, kind:"world"\|"cell", path, cell, active, modified}]}` |
 | `doc.activate` | `index` or `path` | `{ok}` |
+| `doc.close` | `index?` (default active), `force?` | `{kind, path\|cell, closed, docCount}`; closing a world closes its cells; unsaved world answers Busy unless `force` |
 | `world.new` | `path` (.pzw), `width`, `height`, `gridFormat` (`legacy-300` default, `native-256`), `overwrite` | world info (also saved at `path`) |
 | `world.open` | `path` | world info |
 | `world.save` | `path?` | `{path, warnings?}` (also writes streets.xml and the Lua exports set in the world) |
+| `doc.open`, `doc.save` | as `world.open`, `world.save` | aliases (plan names) |
 | `world.resize` | `width`, `height` (cells) | `{width, height, cellsWithContentRemoved}` |
 | `world.info` | — | path, size, gridFormat, cellSize, worldOrigin, generateLots settings, counts, objectTypes, objectGroups, propertyDefinitions, templates |
 
@@ -52,6 +54,8 @@ Conventions:
 | `cell.edit` | `x`, `y` | opens the cell tab |
 | `view.center` | `x`, `y` (cell in world view, square in cell view), `level?` | `{ok}` |
 | `view.follow` | `enabled?` | `{enabled}` camera follows edits |
+| `view.level` | `level` (-32..31) | `{ok, level, cell}`; needs a cell view (`cell.edit`) |
+| `view.zoom` | `scale` (1 = 100%) | `{ok, scale, kind}` for the active world or cell view |
 
 ```json
 {"method":"cell.setMap","params":{"x":0,"y":0,"path":"C:/maps/MyTown/cell_0_0.tmx"}}
