@@ -1,4 +1,5 @@
 #include "buildingedbridge.h"
+#include "buildingedbridge2.h"
 
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
@@ -732,6 +733,7 @@ void registerMethods(Server *s)
         return r;
     });
 
+    registerBuildingEdMethods2(s);
 }
 
 } // namespace
