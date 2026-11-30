@@ -3,6 +3,7 @@
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
+#include "tilezedbridge_lots.h"
 
 #include "changetileselection.h"
 #include "documentmanager.h"
@@ -1028,6 +1029,7 @@ PzBridge::Server *startTileZedBridge(MainWindow *window)
     });
     registerMethods(server);
     PzBridge::registerPathMethods(server);
+    registerLotMethods(server);
     // selection.changed event (debounced while the person drags).
     QTimer *selectionTimer = new QTimer(server);
     selectionTimer->setSingleShot(true);

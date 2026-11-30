@@ -2271,6 +2271,141 @@
    }
   },
   {
+   "name": "lot.add",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": true,
+   "phase": 2,
+   "description": "Coloca .tbx/.tmx no mapa em x,y: lot (objeto em <level>_Lots) ou merge (copia tiles e objetos).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": ".tbx ou .tmx"
+     },
+     "tbx": {
+      "type": "string"
+     },
+     "tmx": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "lot",
+       "merge"
+      ]
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "layers": {
+      "type": "array"
+     },
+     "objects": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "lot.list",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Objetos lot do mapa.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "lots": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
    "name": "lua.exec",
    "editors": [
     "tilezed"
@@ -4468,6 +4603,369 @@
     "properties": {
      "path": {
       "type": "string"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.toMap",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Exporta o prédio para .tmx (sem diálogo) e coloca no mapa aberto do TileZed via lot.add. O TileZed precisa estar aberto.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "tbx": {
+      "type": "string",
+      "description": "Arquivo .tbx; padrão o prédio ativo"
+     },
+     "tmx": {
+      "type": "string",
+      "description": "Onde gravar o .tmx; padrão ao lado do .tbx"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "lot",
+       "merge"
+      ],
+      "description": "lot: objeto lot em <level>_Lots (padrão); merge: copia tiles e objetos para as camadas do mapa"
+     },
+     "timeout": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "ms de espera pelo TileZed (padrão 60000)"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "tmx": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tilezed": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  {
+   "name": "roof.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Telhados (todos os andares ou um level).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "roofs": {
+      "type": "array"
+     }
+    }
+   }
+  },
+  {
+   "name": "roof.delete",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Apaga telhado pelo index de roof.list no level, ou todos do level com all=true.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "index": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "all": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "deleted": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "room.fill",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Balde de tinta: células ligadas a (x,y) com o mesmo cômodo (ou vazias) recebem o cômodo. Paredes soltas barram (walls=false ignora). room \"\" apaga.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": [
+       "integer",
+       "string"
+      ],
+      "description": "Cômodo: id (de room.create) ou nome. Nome permite usar no mesmo batch"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "y": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "level": {
+      "type": "integer",
+      "description": "Andar. 0 = térreo, negativo = porão"
+     },
+     "walls": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "room",
+     "x",
+     "y"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "filled": {
+      "type": "integer"
+     },
+     "bounds": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  {
+   "name": "building.fromTemplate",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 3,
+   "description": "Prédio novo w x h a partir de um modelo, com o 1º cômodo do modelo (ou room) pintado em toda a área de cada andar.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "template": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "floors": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "room": {
+      "type": "string",
+      "description": "Cômodo do modelo; \"\" = nenhum"
+     },
+     "path": {
+      "type": "string"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "template",
+     "w",
+     "h"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "template": {
+      "type": "string"
+     },
+     "room": {
+      "type": "string"
+     },
+     "floors": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  {
+   "name": "floor.copy",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": true,
+   "phase": 3,
+   "description": "Insere cópia do andar from (cômodos e objetos) no índice to (padrão: no topo).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "to": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "rooms": {
+      "type": "boolean"
+     },
+     "objects": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string",
+      "description": "Texto do passo de undo. Padrão \"IA: <method>\""
+     },
+     "dryRun": {
+      "type": "boolean",
+      "description": "Valida e devolve o que faria, sem aplicar"
+     },
+     "capture": {
+      "description": "true ou params de view.capture: devolve print após aplicar",
+      "type": [
+       "boolean",
+       "object"
+      ]
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [
+     "from"
+    ],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "integer"
+     },
+     "floors": {
+      "type": "integer"
+     },
+     "objects": {
+      "type": "integer"
      }
     }
    }

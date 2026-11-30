@@ -178,6 +178,12 @@ m("roomdef.list", TZ, "RoomDefs.", {"level": LEVEL}, result=obj(rooms={"type": "
 m("selection.set", TZ, "Seleção de tiles.", {"rects": {"type": "array", "items": RECT}}, ["rects"], OK, phase=P2)
 m("selection.get", TZ, "Seleção atual.", result=obj(rects={"type": "array"}), phase=P2)
 m("lot.convert", TZ, "Converte o mapa em lot.", {"path": STR}, result=obj(path=STR), mutates=True, phase=P2)
+m("lot.add", TZ, "Coloca .tbx/.tmx no mapa em x,y: lot (objeto em <level>_Lots) ou merge (copia tiles e objetos).",
+  {"path": dict(STR, description=".tbx ou .tmx"), "tbx": STR, "tmx": STR, "x": INT, "y": INT, "level": LEVEL,
+   "mode": {"type": "string", "enum": ["lot", "merge"]}}, ["x", "y"],
+  obj(mode=STR, path=STR, x=INT, y=INT, level=INT, w=INT, h=INT, layer=STR, index=INT,
+      layers={"type": "array"}, objects=INT), True, P2)
+m("lot.list", TZ, "Objetos lot do mapa.", {"level": LEVEL}, result=obj(lots={"type": "array"}), phase=P2)
 m("lua.exec", TZ, "Script Lua no mapa aberto (sem os/io por padrão), 1 passo de undo.",
   {"code": STR, "allowIo": BOOL}, ["code"], obj(output={"type": "array", "items": STR}, result={}), True, P2)
 
@@ -255,6 +261,32 @@ m("template.apply", BE, "Aplica modelo.", {"name": STR}, ["name"], OK, True, P3)
 m("template.fromBuilding", BE, "Cria modelo a partir do prédio.", {"name": STR}, ["name"], OK, phase=P3)
 m("export.tmx", BE, "Exporta para .tmx.", {"path": STR}, ["path"], obj(path=STR), phase=P3)
 m("export.binary", BE, "Exporta binário novo.", {"path": STR}, ["path"], obj(path=STR), phase=P3)
+
+LOT_MODE = {"type": "string", "enum": ["lot", "merge"],
+            "description": "lot: objeto lot em <level>_Lots (padrão); merge: copia tiles e objetos para as camadas do mapa"}
+m("building.toMap", BE, "Exporta o prédio para .tmx (sem diálogo) e coloca no mapa aberto do TileZed via lot.add. "
+  "O TileZed precisa estar aberto.",
+  {"tbx": dict(STR, description="Arquivo .tbx; padrão o prédio ativo"),
+   "tmx": dict(STR, description="Onde gravar o .tmx; padrão ao lado do .tbx"),
+   "x": INT, "y": INT, "level": LEVEL, "mode": LOT_MODE,
+   "timeout": dict(POS, description="ms de espera pelo TileZed (padrão 60000)")},
+  ["x", "y"], obj(tmx=STR, mode=STR, x=INT, y=INT, level=INT, tilezed={"type": "object"}), phase=P3)
+m("roof.list", BE, "Telhados (todos os andares ou um level).", {"level": LEVEL},
+  result=obj(roofs={"type": "array"}), phase=P3)
+m("roof.delete", BE, "Apaga telhado pelo index de roof.list no level, ou todos do level com all=true.",
+  {"index": NAT, "level": LEVEL, "all": BOOL}, result=obj(deleted=INT), mutates=True, phase=P3)
+m("room.fill", BE, "Balde de tinta: células ligadas a (x,y) com o mesmo cômodo (ou vazias) recebem o cômodo. "
+  "Paredes soltas barram (walls=false ignora). room \"\" apaga.",
+  {"room": ROOM_REF, "x": NAT, "y": NAT, "level": LEVEL, "walls": BOOL}, ["room", "x", "y"],
+  obj(filled=INT, bounds={"type": "object"}), True, P3)
+m("building.fromTemplate", BE, "Prédio novo w x h a partir de um modelo, com o 1º cômodo do modelo (ou room) "
+  "pintado em toda a área de cada andar.",
+  {"template": STR, "w": POS, "h": POS, "floors": POS,
+   "room": dict(STR, description='Cômodo do modelo; "" = nenhum'), "path": STR},
+  ["template", "w", "h"], obj(path=STR, template=STR, room=STR, floors=INT), phase=P3)
+m("floor.copy", BE, "Insere cópia do andar from (cômodos e objetos) no índice to (padrão: no topo).",
+  {"from": NAT, "to": NAT, "rooms": BOOL, "objects": BOOL}, ["from"], obj(level=INT, floors=INT, objects=INT),
+  True, P3)
 
 # ================= WorldEd (Fase 4) =================
 P4 = 4

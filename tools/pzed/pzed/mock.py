@@ -20,7 +20,7 @@ import time
 import zlib
 
 from . import PROTOCOL, __version__
-from .client import bridge_home, work_dir
+from .client import BridgeError, TcpClient, bridge_home, discover, work_dir
 from .schema import EDITORS, PORTS, Schema
 
 TZ_LAYERS = ["Floor", "FloorOverlay", "FloorOverlay2", "FloorOverlay3", "FloorOverlay4",
@@ -532,6 +532,193 @@ class MockEditor:
         if not p["code"].strip():
             raise E("script_error", "script vazio", {"output": ""})
         return {"output": ["(mock) Lua não é executado no servidor falso"]}
+
+    def _find_layer(self, d, name, kind):
+        for L in d.state["layers"]:
+            if L["name"] == name:
+                return L
+        pre = name.split("_", 1)[0]
+        L = {"name": name, "type": kind, "level": int(pre) if pre.lstrip("-").isdigit() else 0,
+             "visible": True, "tiles": {}}
+        d.state["layers"].append(L)
+        return L
+
+    def m_lot_add(self, p):
+        d = self.doc(p)
+        path = p.get("path") or p.get("tbx") or p.get("tmx")
+        if not path:
+            raise E("invalid_params", "passe path (ou tbx / tmx)")
+        if not os.path.exists(path):
+            raise E("not_found", f"arquivo não existe: {path}")
+        mode, level, x, y = p.get("mode", "lot"), p.get("level", 0), p["x"], p["y"]
+        src = None
+        if path.endswith(".mockjson"):
+            with open(path, encoding="utf-8") as f:
+                src = _unpack(json.load(f))
+        w, h = (src["width"], src["height"]) if src else (1, 1)
+        W, H = d.state["width"], d.state["height"]
+        if x >= W or y >= H or x + w <= 0 or y + h <= 0:
+            raise E("out_of_bounds", f"lot {w}x{h} em {x},{y} fora do mapa {W}x{H}")
+        r = {"mode": mode, "path": path, "x": x, "y": y, "level": level, "w": w, "h": h}
+        if mode == "lot":
+            L = self._find_layer(d, f"{level}_Lots", "object")
+            objs = L.setdefault("objects", [])
+            objs.append({"name": "lot", "type": path, "x": x, "y": y, "w": w, "h": h})
+            r.update(layer=L["name"], index=len(objs) - 1)
+            return r
+        painted = []
+        for SL in (src or {}).get("layers", []):
+            if SL["type"] != "tile" or not SL["tiles"]:
+                continue
+            name = f"{SL['level'] + level}_{SL['name'].split('_', 1)[1]}"
+            L = self._find_layer(d, name, "tile")
+            for (tx, ty), t in SL["tiles"].items():
+                if 0 <= tx + x < W and 0 <= ty + y < H:
+                    self._put(L, tx + x, ty + y, t)
+            painted.append(name)
+        r.update(layers=painted, objects=0)
+        return r
+
+    def m_lot_list(self, p):
+        lots = []
+        for L in self.doc(p).state["layers"]:
+            if L["type"] == "object" and ("level" not in p or L["level"] == p["level"]):
+                lots += [dict(o, layer=L["name"], index=i, level=L["level"], path=o["type"])
+                         for i, o in enumerate(L.get("objects", [])) if o["name"] == "lot"]
+        return {"lots": lots}
+
+    # ----- BuildingEd -----
+    def m_building_toMap(self, p):
+        tbx = p.get("tbx")
+        if tbx:
+            if not os.path.exists(tbx):
+                raise E("not_found", f"arquivo não existe: {tbx}")
+        else:
+            d = self.doc(p)
+            tbx = None if d.path.startswith("untitled-") else d.path
+        tmx = p.get("tmx") or (os.path.splitext(tbx)[0] + ".tmx" if tbx else None)
+        if not tmx:
+            raise E("invalid_params", "o prédio ainda não tem arquivo; passe tmx")
+        tmx = os.path.abspath(tmx)
+        mode, level = p.get("mode", "lot"), p.get("level", 0)
+        os.makedirs(os.path.dirname(tmx), exist_ok=True)
+        with open(tmx, "w", encoding="utf-8") as f:
+            f.write("<!-- mock tmx -->\n")
+        info = discover("tilezed")
+        if not info or not info.get("port"):
+            raise E("not_found", "TileZed não está rodando com o bridge (sem tilezed.json)")
+        c = TcpClient("tilezed", port=info["port"], timeout=p.get("timeout", 60000) / 1000)
+        try:
+            res = c.call("lot.add", {"path": tmx, "x": p["x"], "y": p["y"], "level": level, "mode": mode})
+        except BridgeError as e:
+            raise RpcError(e.code, f"TileZed: {e.message}", e.data)
+        finally:
+            c.close()
+        return {"tmx": tmx, "mode": mode, "x": p["x"], "y": p["y"], "level": level, "tilezed": res}
+
+    def _roofs(self, d, level=None):
+        return [o for o in d.state["objects"] if o["method"] in ("roof.add", "roofCorner.add")
+                and (level is None or o.get("level", 0) == level)]
+
+    def m_roof_list(self, p):
+        return {"roofs": [{"index": o["id"], "level": o.get("level", 0), "x": o["x"], "y": o["y"], "w": o["w"],
+                           "h": o["h"], "type": o["type"], "depth": o.get("depth", ""),
+                           "capped": o.get("capped", [])} for o in self._roofs(self.doc(p), p.get("level"))]}
+
+    def m_roof_delete(self, p):
+        d = self.doc(p)
+        roofs = self._roofs(d, p.get("level", 0))
+        if p.get("all"):
+            gone = roofs
+        else:
+            if "index" not in p:
+                raise E("invalid_params", "passe index ou all=true")
+            gone = [o for o in roofs if o["id"] == p["index"]]
+            if not gone:
+                raise E("not_found", f"telhado {p['index']} não existe no level {p.get('level', 0)}")
+        d.state["objects"] = [o for o in d.state["objects"] if o not in gone]
+        return {"deleted": len(gone)}
+
+    def m_room_fill(self, p):
+        d = self.doc(p)
+        W, H, lv = d.state.get("width", 0), d.state.get("height", 0), p.get("level", 0)
+        x0, y0 = p["x"], p["y"]
+        if not (0 <= x0 < W and 0 <= y0 < H):
+            raise E("out_of_bounds", f"{x0},{y0} fora do prédio {W}x{H}")
+        grid, north, west = {}, set(), set()
+        for o in d.state["objects"]:
+            if o.get("level", 0) != lv:
+                continue
+            if o["method"] == "room.paint":
+                val = None if o.get("erase") or o.get("room") == "" else o.get("room")
+                cells = [(cx, cy) for rx, ry, rw, rh in o.get("rects", [])
+                         for cx in range(rx, rx + rw) for cy in range(ry, ry + rh)]
+                for c in cells + [tuple(c) for c in o.get("cells", [])]:
+                    grid[c] = val
+            elif o["method"] == "wall.add" and p.get("walls", True):
+                for i in range(o["length"]):
+                    if o["dir"] == "W":
+                        north.add((o["x"] + i, o["y"]))
+                    else:
+                        west.add((o["x"], o["y"] + i))
+        room = None if p["room"] == "" else p["room"]
+        seed = grid.get((x0, y0))
+        seen, stack = {(x0, y0)}, [(x0, y0)]
+        while stack:
+            cx, cy = stack.pop()
+            for nx, ny, blocked in ((cx, cy - 1, (cx, cy) in north), (cx, cy + 1, (cx, cy + 1) in north),
+                                    (cx - 1, cy, (cx, cy) in west), (cx + 1, cy, (cx + 1, cy) in west)):
+                if (not blocked and 0 <= nx < W and 0 <= ny < H and (nx, ny) not in seen
+                        and grid.get((nx, ny)) == seed):
+                    seen.add((nx, ny))
+                    stack.append((nx, ny))
+        xs, ys = [c[0] for c in seen], [c[1] for c in seen]
+        bounds = {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1, "h": max(ys) - min(ys) + 1}
+        if seed == room:
+            return {"filled": 0, "bounds": bounds}
+        oid = d.state["next"]
+        d.state["next"] += 1
+        d.state["objects"].append({"id": oid, "method": "room.paint", "room": p["room"], "level": lv,
+                                   "cells": sorted([list(c) for c in seen]), "erase": room is None})
+        return {"filled": len(seen), "bounds": bounds}
+
+    def m_building_fromTemplate(self, p):
+        r = self._add_doc(p.get("path") or self._new_name("tbx"), width=p["w"], height=p["h"],
+                          floors=p.get("floors", 1))
+        d = self.docs[r["doc"]]
+        room = p.get("room", 0)
+        if room != "":
+            for lv in range(p.get("floors", 1)):
+                d.state["objects"].append({"id": d.state["next"], "method": "room.paint", "room": room,
+                                           "level": lv, "rects": [[0, 0, p["w"], p["h"]]]})
+                d.state["next"] += 1
+        return dict(r, path=r["doc"], modified=False, active=True, template=p["template"],
+                    room="" if room == "" else str(room), floors=p.get("floors", 1))
+
+    def m_floor_copy(self, p):
+        d = self.doc(p)
+        floors = d.state.get("floors", 1)
+        frm, to = p["from"], p.get("to", floors)
+        if frm >= floors:
+            raise E("out_of_bounds", f"level {frm} não existe (andares: {floors})")
+        if to > floors:
+            raise E("out_of_bounds", f"índice de andar inválido: {to}")
+        for o in d.state["objects"]:
+            if "level" in o and o["level"] >= to:
+                o["level"] += 1
+        src = frm + 1 if frm >= to else frm
+        n = 0
+        for o in list(d.state["objects"]):
+            if o.get("level") != src:
+                continue
+            is_room = o["method"] == "room.paint"
+            if (is_room and not p.get("rooms", True)) or (not is_room and not p.get("objects", True)):
+                continue
+            d.state["objects"].append(dict(o, id=d.state["next"], level=to))
+            d.state["next"] += 1
+            n += 0 if is_room else 1
+        d.state["floors"] = floors + 1
+        return {"level": to, "floors": floors + 1, "objects": n}
 
 
 def _pack(st):

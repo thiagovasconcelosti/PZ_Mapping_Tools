@@ -1386,6 +1386,7 @@ LuaObjectGroup::LuaObjectGroup(const char *name, int x, int y, int width, int he
         mName = MapComposite::layerNameWithoutPrefix(mName);
     }
     mCloneObjectGroup = new ObjectGroup(mName, x, y, width, height);
+    mCloneObjectGroup->setLevel(mLevel);
     mClone = mCloneObjectGroup;
 }
 

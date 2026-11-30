@@ -153,6 +153,93 @@ def test_buildinged_generico(env):
         c.close()
 
 
+def test_lot_add_lot_e_merge(tz, env):
+    _, c = tz
+    lot = str(env / "lote.mockjson")
+    c.call("doc.new", {"width": 4, "height": 4, "layers": ["0_Floor", "1_Walls"]})
+    c.call("tile.fill", {"layer": "0_Floor", "x": 0, "y": 0, "w": 4, "h": 4, "tile": ST})
+    c.call("tile.set", {"layer": "1_Walls", "x": 1, "y": 1, "tile": "walls_exterior_house_01_0"})
+    c.call("doc.save", {"path": lot})
+    c.call("doc.new", {"width": 30, "height": 30})
+    r = c.call("lot.add", {"tmx": lot, "x": 10, "y": 12})
+    assert r["layer"] == "0_Lots" and (r["w"], r["h"]) == (4, 4)
+    assert c.call("lot.list")["lots"][0]["path"] == lot
+    r = c.call("lot.add", {"path": lot, "x": 20, "y": 20, "mode": "merge"})
+    assert set(r["layers"]) == {"0_Floor", "1_Walls"}
+    assert c.call("tile.get", {"layer": "0_Floor", "x": 23, "y": 23})["tile"] == ST
+    assert c.call("tile.get", {"layer": "1_Walls", "x": 21, "y": 21})["tile"] == "walls_exterior_house_01_0"
+    with pytest.raises(BridgeError) as e:
+        c.call("lot.add", {"path": lot, "x": 40, "y": 0})
+    assert e.value.code == -32003
+    with pytest.raises(BridgeError) as e:
+        c.call("lot.add", {"path": lot, "x": 0, "y": 0, "mode": "colar"})
+    assert e.value.code == -32602
+
+
+def test_building_to_map(tz, env):
+    _, tzc = tz
+    tzc.call("doc.new", {"width": 60, "height": 60})
+    with MockBridge("buildinged", port=0, write_discovery=False) as mb:
+        c = TcpClient("buildinged", port=mb.port)
+        c.call("building.new", {"width": 8, "height": 6, "path": str(env / "casa.tbx")})
+        r = c.call("building.toMap", {"x": 5, "y": 7})
+        assert r["tmx"].endswith("casa.tmx") and os.path.exists(r["tmx"])
+        assert r["tilezed"]["layer"] == "0_Lots"
+        lots = tzc.call("lot.list")["lots"]
+        assert [(L["x"], L["y"], L["path"]) for L in lots] == [(5, 7, r["tmx"])]
+        c.call("building.new", {"width": 4, "height": 4})
+        with pytest.raises(BridgeError) as e:
+            c.call("building.toMap", {"x": 0, "y": 0})
+        assert e.value.code == -32602
+        c.close()
+
+
+def test_building_to_map_sem_tilezed(env):
+    with MockBridge("buildinged", port=0) as mb:
+        c = TcpClient("buildinged", port=mb.port)
+        c.call("building.new", {"width": 4, "height": 4})
+        with pytest.raises(BridgeError) as e:
+            c.call("building.toMap", {"x": 0, "y": 0, "tmx": str(env / "x.tmx")})
+        assert e.value.code == -32002
+        c.close()
+
+
+def test_buildinged_roof_fill_floor_template(env):
+    with MockBridge("buildinged", port=0) as mb:
+        c = TcpClient("buildinged", port=mb.port)
+        r = c.call("building.fromTemplate", {"template": "Casa", "w": 10, "h": 8, "floors": 2, "room": "sala"})
+        assert r["floors"] == 2 and r["template"] == "Casa"
+        c.call("wall.add", {"level": 0, "x": 5, "y": 0, "length": 8, "dir": "N"})
+        r = c.call("room.fill", {"room": "cozinha", "x": 7, "y": 3, "level": 0})
+        assert r["filled"] == 5 * 8 and r["bounds"] == {"x": 5, "y": 0, "w": 5, "h": 8}
+        assert c.call("room.fill", {"room": "cozinha", "x": 7, "y": 3, "level": 0})["filled"] == 0
+        assert c.call("room.fill", {"room": "cozinha", "x": 0, "y": 0, "level": 0, "walls": False})["filled"] == 40
+        with pytest.raises(BridgeError) as e:
+            c.call("room.fill", {"room": "sala", "x": 10, "y": 0})
+        assert e.value.code == -32003
+
+        c.call("roof.add", {"level": 1, "x": 0, "y": 0, "w": 10, "h": 8, "type": "PeakWE"})
+        c.call("roof.add", {"level": 1, "x": 0, "y": 0, "w": 4, "h": 4, "type": "FlatTop"})
+        roofs = c.call("roof.list", {"level": 1})["roofs"]
+        assert [x["type"] for x in roofs] == ["PeakWE", "FlatTop"]
+        assert c.call("roof.delete", {"level": 1, "index": roofs[0]["index"]})["deleted"] == 1
+        with pytest.raises(BridgeError) as e:
+            c.call("roof.delete", {"level": 1, "index": roofs[0]["index"]})
+        assert e.value.code == -32002
+        assert c.call("roof.delete", {"level": 1, "all": True})["deleted"] == 1
+        assert c.call("roof.list")["roofs"] == []
+
+        r = c.call("floor.copy", {"from": 0})
+        assert r == {"level": 2, "floors": 3, "objects": 1}
+        r = c.call("floor.copy", {"from": 0, "to": 1, "objects": False})
+        assert r["objects"] == 0 and r["floors"] == 4
+        with pytest.raises(BridgeError) as e:
+            c.call("floor.copy", {"from": 9})
+        assert e.value.code == -32003
+        assert SCHEMA.validate("buildinged", "floor.copy", {"from": 0, "level": 1})
+        c.close()
+
+
 # ---------- inbox ----------
 
 def test_inbox(tz, env):
