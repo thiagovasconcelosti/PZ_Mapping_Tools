@@ -764,6 +764,11 @@ PzBridge::Server *startBuildingEdBridge(BuildingEditorWindow *window)
     registerMethods(server);
     PzBridge::registerPathMethods(server);
     registerBuildingMoreMethods(server);
+    // Names from the API plan for methods that were implemented under another name.
+    server->addAlias(QStringLiteral("export.tmx"), QStringLiteral("building.exportTmx"));
+    server->addAlias(QStringLiteral("export.binary"), QStringLiteral("building.exportBinary"));
+    server->addAlias(QStringLiteral("roofCorner.add"), QStringLiteral("roof.add"));
+    server->addAlias(QStringLiteral("tiles.paint"), QStringLiteral("btile.paint"));
     if (!server->start())
         return server;
     window->addDockWidget(Qt::RightDockWidgetArea, new Dock(server, window));

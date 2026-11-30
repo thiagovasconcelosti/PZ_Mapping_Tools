@@ -8,8 +8,10 @@
 #include "BuildingEditor/buildingdocumentmgr.h"
 #include "BuildingEditor/buildingeditorwindow.h"
 #include "BuildingEditor/buildingfloor.h"
+#include "BuildingEditor/buildingisoview.h"
 #include "BuildingEditor/buildingmap.h"
 #include "BuildingEditor/buildingobjects.h"
+#include "BuildingEditor/buildingorthoview.h"
 #include "BuildingEditor/buildingpreferences.h"
 #include "BuildingEditor/buildingroomdef.h"
 #include "BuildingEditor/buildingtemplates.h"
@@ -21,12 +23,14 @@
 #include "BuildingEditor/furnituregroups.h"
 
 #include "tilemetainfomgr.h"
+#include "zoomable.h"
 #include "tileset.h"
 
 #include <QApplication>
 #include <QColor>
 #include <QDir>
 #include <QFileInfo>
+#include <QGraphicsView>
 #include <QJsonArray>
 #include <QSet>
 #include <QTemporaryDir>
@@ -1018,6 +1022,69 @@ void checkBuilding(Building *b, Issues &issues, bool wallGaps)
             issues.add("error", "missingTileset", QStringLiteral("Tileset '%1' is not loaded").arg(tilesetName), -1, -1, -1, extra);
         }
     }
+}
+
+// ---- documents and views
+
+bool gFollowEdits = true;
+
+struct ViewRef
+{
+    QGraphicsView *view = nullptr;
+    Tiled::Internal::Zoomable *zoomable = nullptr;
+    BuildingBaseScene *scene = nullptr;
+};
+
+// Views (iso, tile, attribute, ortho) that show doc; the visible ones when any is visible.
+QList<ViewRef> docViews(BuildingDocument *doc)
+{
+    QList<ViewRef> all, visible;
+    BuildingEditorWindow *window = BuildingEditorWindow::instance();
+    if (!window)
+        return all;
+    auto add = [&](QGraphicsView *view, Tiled::Internal::Zoomable *zoomable, BuildingBaseScene *scene) {
+        if (!scene || scene->document() != doc || !zoomable)
+            return;
+        ViewRef v;
+        v.view = view;
+        v.zoomable = zoomable;
+        v.scene = scene;
+        all << v;
+        if (view->isVisible())
+            visible << v;
+    };
+    for (BuildingIsoView *view : window->findChildren<BuildingIsoView*>())
+        add(view, view->zoomable(), view->scene());
+    for (BuildingOrthoView *view : window->findChildren<BuildingOrthoView*>())
+        add(view, view->zoomable(), view->scene());
+    return visible.isEmpty() ? all : visible;
+}
+
+QList<ViewRef> requireViews(BuildingDocument *doc)
+{
+    const QList<ViewRef> views = docViews(doc);
+    if (views.isEmpty())
+        throw Error(NoDocument, QStringLiteral("No view shows the active building"));
+    return views;
+}
+
+void centerViews(BuildingDocument *doc, const QPoint &tile, int level)
+{
+    for (const ViewRef &v : docViews(doc))
+        if (v.scene->renderer())
+            v.view->centerOn(v.scene->renderer()->tileToScene(tile, level));
+}
+
+QJsonObject docEntry(BuildingDocument *doc, int index)
+{
+    QJsonObject o;
+    o.insert(L("index"), index);
+    o.insert(L("path"), QDir::toNativeSeparators(doc->fileName()));
+    o.insert(L("modified"), doc->isModified());
+    o.insert(L("active"), doc == BuildingDocumentMgr::instance()->currentDocument());
+    o.insert(L("level"), doc->currentLevel());
+    o.insert(L("floors"), doc->building()->floorCount());
+    return o;
 }
 
 } // namespace
@@ -2109,6 +2176,130 @@ void registerBuildingEdMethods2(Server *s)
         QJsonObject r;
         r.insert(L("unlit"), rooms);
         r.insert(L("count"), rooms.size());
+        return r;
+    });
+
+    // ---- documents
+    s->addMethod(L("doc.activate"), L("Switch to an open building by index (from doc.list) or path."), false,
+                 schemaObject(props({{"index", T("integer", "Position in doc.list")},
+                                     {"path", T("string", "Path of an open .tbx")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingDocumentMgr *mgr = BuildingDocumentMgr::instance();
+        int index = -1;
+        if (p.contains(L("index"))) {
+            index = intParam(p, "index");
+            if (index < 0 || index >= mgr->documentCount())
+                throw Error(OutOfBounds, QStringLiteral("index must be 0..%1").arg(mgr->documentCount() - 1));
+        } else if (p.contains(L("path"))) {
+            index = mgr->findDocument(QFileInfo(stringParam(p, "path")).absoluteFilePath());
+            if (index < 0)
+                throw Error(NotFound, QStringLiteral("That building is not open"));
+        } else {
+            throw Error(InvalidParams, QStringLiteral("Pass index or path"));
+        }
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("activate"), docEntry(mgr->documentAt(index), index));
+        mgr->setCurrentDocument(index);
+        return docEntry(mgr->documentAt(index), index);
+    });
+
+    s->addMethod(L("doc.close"), L("Close the active building. Refuses unsaved changes unless force."), false,
+                 schemaObject(props({{"force", T("boolean", "Close even with unsaved changes (they are lost)")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingDocument *doc = requireDoc();
+        BuildingDocumentMgr *mgr = BuildingDocumentMgr::instance();
+        if (doc->isModified() && !boolParam(p, "force", false))
+            throw Error(Busy, QStringLiteral("Unsaved changes; save first or pass force"));
+        const QString path = QDir::toNativeSeparators(doc->fileName());
+        if (ctx.dryRun) {
+            QJsonObject extra;
+            extra.insert(L("path"), path);
+            return dryRunResult(QStringLiteral("close"), extra);
+        }
+        const int index = mgr->indexOf(doc);
+        QString dialog;
+        runWithoutDialogs([&]() { mgr->closeDocument(index); }, &dialog);
+        QJsonObject r;
+        r.insert(L("closed"), path);
+        r.insert(L("docCount"), mgr->documentCount());
+        if (BuildingDocument *cur = mgr->currentDocument())
+            r.insert(L("active"), QDir::toNativeSeparators(cur->fileName()));
+        if (!dialog.isEmpty())
+            r.insert(L("closedDialog"), dialog);
+        return r;
+    });
+
+    // ---- view
+    s->addMethod(L("view.center"), L("Center the building views on a tile (optionally on another floor)."), false,
+                 schemaObject(props({{"x", T("integer")}, {"y", T("integer")},
+                                     {"level", T("integer", "Floor to show; default the current one")}}), req({"x", "y"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingDocument *doc = requireDoc();
+        BuildingFloor *floor = floorParam(doc, p);
+        requireViews(doc);
+        const QPoint tile(intParam(p, "x"), intParam(p, "y"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("center"));
+        if (floor != doc->currentFloor()) {
+            doc->setSelectedObjects(QSet<BuildingObject*>());
+            doc->setCurrentFloor(floor);
+        }
+        centerViews(doc, tile, floor->level());
+        QJsonObject r = ok();
+        r.insert(L("level"), floor->level());
+        return r;
+    });
+
+    s->addMethod(L("view.follow"), L("Views follow each edit (default on). Returns the current setting."), false,
+                 schemaObject(props({{"enabled", T("boolean", "Omit to just read")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        if (p.contains(L("enabled")) && !ctx.dryRun)
+            gFollowEdits = p.value(L("enabled")).toBool();
+        QJsonObject r;
+        r.insert(L("enabled"), gFollowEdits);
+        return r;
+    });
+    QObject::connect(s, &Server::edited, s, [](const QRect &rect, int level) {
+        if (!gFollowEdits || !rect.isValid())
+            return;
+        BuildingDocument *doc = BuildingDocumentMgr::instance()->currentDocument();
+        if (!doc)
+            return;
+        if (level < 0 || level >= doc->building()->floorCount())
+            level = doc->currentLevel();
+        centerViews(doc, rect.center(), level);
+    });
+
+    s->addMethod(L("view.level"), L("Show a floor (current level), like Up/Down Level."), false,
+                 schemaObject(props({{"level", T("integer")}}), req({"level"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingDocument *doc = requireDoc();
+        BuildingFloor *floor = floorParam(doc, p);
+        if (!ctx.dryRun && floor != doc->currentFloor()) {
+            doc->setSelectedObjects(QSet<BuildingObject*>());
+            doc->setCurrentFloor(floor);
+        }
+        QJsonObject r = ctx.dryRun ? dryRunResult(QStringLiteral("level")) : ok();
+        r.insert(L("level"), floor->level());
+        r.insert(L("floors"), doc->building()->floorCount());
+        return r;
+    });
+
+    s->addMethod(L("view.zoom"), L("Set the zoom scale of the building views (1 = 100%)."), false,
+                 schemaObject(props({{"scale", T("number")}}), req({"scale"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingDocument *doc = requireDoc();
+        const double scale = p.value(L("scale")).toDouble(0);
+        if (scale <= 0)
+            throw Error(InvalidParams, QStringLiteral("scale must be > 0"));
+        const QList<ViewRef> views = requireViews(doc);
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("zoom"));
+        for (const ViewRef &v : views)
+            v.zoomable->setScale(scale);
+        QJsonObject r = ok();
+        r.insert(L("scale"), views.first().zoomable->scale());
+        r.insert(L("views"), views.size());
         return r;
     });
 }
