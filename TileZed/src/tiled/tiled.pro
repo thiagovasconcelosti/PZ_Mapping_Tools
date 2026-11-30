@@ -34,6 +34,17 @@ greaterThan(QT_MAJOR_VERSION, 5) {
 QT += svg
 
 INCLUDEPATH += $$top_srcdir/../shared
+include($$PWD/../../../shared/pzbridge/pzbridge.pri)
+SOURCES += tilezedbridge.cpp buildingedbridge.cpp pathsbridge.cpp
+HEADERS += tilezedbridge.h buildingedbridge.h pathsbridge.h
+SOURCES += tilezedlive.cpp
+HEADERS += tilezedlive.h
+SOURCES += buildingedbridge2.cpp buildingedbridge_more.cpp
+HEADERS += buildingedbridge2.h buildingedbridge_more.h
+SOURCES += tilezedground.cpp
+HEADERS += tilezedground.h
+SOURCES += tilezeddata.cpp
+HEADERS += tilezeddata.h tilezedbridgeutil.h
 INCLUDEPATH += $$top_srcdir/../shared/buildingcatalogue $$PWD/BuildingEditor
 SOURCES += BuildingEditor/basementexporter.cpp
 HEADERS += BuildingEditor/basementexporter.h

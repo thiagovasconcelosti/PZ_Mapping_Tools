@@ -426,6 +426,7 @@ public:
     QList<LuaLayer*> mRemovedLayers;
     QMap<QString,LuaLayer*> mLayerByName;
     LuaRegion mSelection;
+    bool mClipToSelection = true;
     LuaMapBmp mBmpMain;
     LuaMapBmp mBmpVeg;
 
@@ -456,6 +457,7 @@ public:
 
     lua_State *init();
     bool dofile(const QString &f, QString &output);
+    bool dostring(const QString &code, const QString &chunkName, QString &output);
     QStringList requestedActions() const { return mRequestedActions; }
 
     lua_State *L;

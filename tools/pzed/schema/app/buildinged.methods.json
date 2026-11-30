@@ -1,0 +1,2166 @@
+{
+ "methods": [
+  {
+   "description": "Authenticate the connection. Must be the first message.",
+   "mutates": false,
+   "name": "auth",
+   "params": {
+    "properties": {
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Receive event notifications on this connection.",
+   "mutates": false,
+   "name": "events.subscribe",
+   "params": {
+    "properties": {
+     "types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Check the editor answers.",
+   "mutates": false,
+   "name": "app.ping",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Editor name, version, protocol and open documents.",
+   "mutates": false,
+   "name": "app.info",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Queue state: paused, step mode, command waiting for Apply, queued requests.",
+   "mutates": false,
+   "name": "queue.status",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Hold the queue: queued requests, and the running batch between two items, wait until queue.resume.",
+   "mutates": false,
+   "name": "queue.pause",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Release a paused queue.",
+   "mutates": false,
+   "name": "queue.resume",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests.",
+   "mutates": false,
+   "name": "queue.cancel",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "In step mode, apply the command that is waiting (same as Apply in the API dock).",
+   "mutates": false,
+   "name": "queue.step",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Step mode: each command waits for Apply in the API dock (or queue.step). Off by default.",
+   "mutates": false,
+   "name": "view.stepMode",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every method with its JSON Schema.",
+   "mutates": false,
+   "name": "app.methods",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo stack entries of the active document.",
+   "mutates": false,
+   "name": "undo.history",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo steps in the active document.",
+   "mutates": false,
+   "name": "undo.undo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Redo steps in the active document.",
+   "mutates": false,
+   "name": "undo.redo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Group every following call into one undo step until undo.end.",
+   "mutates": false,
+   "name": "undo.begin",
+   "params": {
+    "properties": {
+     "label": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the group opened by undo.begin.",
+   "mutates": false,
+   "name": "undo.end",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run many commands in one call and one undo step.",
+   "mutates": true,
+   "name": "batch",
+   "params": {
+    "properties": {
+     "commands": {
+      "description": "[{method, params}]",
+      "items": {
+       "properties": {
+        "method": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "method"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "delayMs": {
+      "description": "Pause between commands so the user can watch",
+      "type": "integer"
+     },
+     "label": {
+      "type": "string"
+     },
+     "progress": {
+      "description": "Send progress events {id, done, total} to this connection",
+      "type": "boolean"
+     },
+     "progressEvery": {
+      "description": "Progress every N commands (default 50; also every 250 ms)",
+      "type": "integer"
+     },
+     "stopOnError": {
+      "description": "Default true. On error the whole batch is undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "commands"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every menu and toolbar action by name.",
+   "mutates": false,
+   "name": "action.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run a menu action. Actions that open a dialog are refused.",
+   "mutates": true,
+   "name": "action.trigger",
+   "params": {
+    "properties": {
+     "checked": {
+      "description": "For checkable actions",
+      "type": "boolean"
+     },
+     "name": {
+      "description": "Action objectName from action.list",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Screenshot of the view as PNG.",
+   "mutates": false,
+   "name": "view.capture",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Save PNG here instead of returning base64",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "window": {
+      "description": "Whole editor window instead of the map view",
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open buildings.",
+   "mutates": false,
+   "name": "doc.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open a .tbx building.",
+   "mutates": false,
+   "name": "doc.open",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Save the active building, optionally to a new path.",
+   "mutates": false,
+   "name": "doc.save",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create a new building (one floor).",
+   "mutates": false,
+   "name": "building.new",
+   "params": {
+    "properties": {
+     "height": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Save here right away",
+      "type": "string"
+     },
+     "template": {
+      "description": "Template name from template.list; default the first",
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Size, floors, rooms and building tiles.",
+   "mutates": false,
+   "name": "building.info",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set a building-wide tile: ExteriorWall, ExteriorWallTrim, Door, DoorFrame, Window, Curtains, Shutters, Stairs, RoofCap, RoofSlope, RoofTop, GrimeWall.",
+   "mutates": true,
+   "name": "building.setTile",
+   "params": {
+    "properties": {
+     "slot": {
+      "type": "string"
+     },
+     "tile": {
+      "description": "Display tile name or #index from tiles.list",
+      "type": "string"
+     }
+    },
+    "required": [
+     "slot",
+     "tile"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Building tile categories.",
+   "mutates": false,
+   "name": "tiles.categories",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Entries of one tile category (use the name or #index in other calls).",
+   "mutates": false,
+   "name": "tiles.list",
+   "params": {
+    "properties": {
+     "category": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "category"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a floor on top (or at index).",
+   "mutates": true,
+   "name": "floor.add",
+   "params": {
+    "properties": {
+     "index": {
+      "description": "Default: above the top floor",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show and edit a floor.",
+   "mutates": false,
+   "name": "floor.select",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Rooms of the building.",
+   "mutates": false,
+   "name": "room.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create a room type (name used by the game, e.g. kitchen, bedroom, bathroom, livingroom).",
+   "mutates": true,
+   "name": "room.create",
+   "params": {
+    "properties": {
+     "color": {
+      "description": "#rrggbb, for the editor only",
+      "type": "string"
+     },
+     "floor": {
+      "description": "Entry in category floors",
+      "type": "string"
+     },
+     "interiorWall": {
+      "description": "Entry in category interior_walls (tiles.list)",
+      "type": "string"
+     },
+     "internalName": {
+      "description": "Game room name, e.g. kitchen",
+      "type": "string"
+     },
+     "name": {
+      "description": "Display name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "internalName"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a room tile: InteriorWall, InteriorWallTrim, Floor, GrimeFloor, GrimeWall, Ceiling.",
+   "mutates": true,
+   "name": "room.setTile",
+   "params": {
+    "properties": {
+     "room": {
+      "description": "Index, name or internalName",
+      "type": "string"
+     },
+     "slot": {
+      "type": "string"
+     },
+     "tile": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "room",
+     "slot",
+     "tile"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint a room over a rectangle of the floor grid (room empty = erase).",
+   "mutates": true,
+   "name": "room.paint",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "room": {
+      "description": "Index, name or internalName; empty string erases",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "room",
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place a door on a wall edge.",
+   "mutates": true,
+   "name": "door.add",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "N, S, E or W (wall side)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "Optional entry name; default the building tile",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "dir"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place a window on a wall edge.",
+   "mutates": true,
+   "name": "window.add",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "N, S, E or W (wall side)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "Optional entry name; default the building tile",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "dir"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place stairs (dir W = runs west-east, N = north-south).",
+   "mutates": true,
+   "name": "stairs.add",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "N, S, E or W (wall side)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "Optional entry name; default the building tile",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "dir"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Free-standing wall from x,y along dir (W = horizontal edge, N = vertical edge).",
+   "mutates": true,
+   "name": "wall.add",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "W or N",
+      "type": "string"
+     },
+     "exterior": {
+      "description": "Entry in exterior_walls",
+      "type": "string"
+     },
+     "interior": {
+      "description": "Entry in interior_walls",
+      "type": "string"
+     },
+     "length": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "dir",
+     "length"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Roof over a rectangle. Any type from roof.types: slopes, peaks, dormers, flat top, Shallow*, *30*, CornerInner*/CornerOuter*, CornerSlope30*.",
+   "mutates": true,
+   "name": "roof.add",
+   "params": {
+    "properties": {
+     "capTiles": {
+      "description": "Entry in roof_caps; default the building RoofCap",
+      "type": "string"
+     },
+     "cappedE": {
+      "type": "boolean"
+     },
+     "cappedN": {
+      "type": "boolean"
+     },
+     "cappedS": {
+      "type": "boolean"
+     },
+     "cappedW": {
+      "type": "boolean"
+     },
+     "depth": {
+      "description": "0, 0.5, 1, 1.5, 2, 2.5 or 3; default automatic",
+      "type": "number"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "slopeTiles": {
+      "description": "Entry in roof_slopes; default the building RoofSlope",
+      "type": "string"
+     },
+     "topTiles": {
+      "description": "Entry in roof_tops; default the building RoofTop",
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h",
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Furniture groups, or the items of one group.",
+   "mutates": false,
+   "name": "furniture.list",
+   "params": {
+    "properties": {
+     "group": {
+      "description": "Group label; omit to list groups",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place furniture from furniture.list (group + index + orient).",
+   "mutates": true,
+   "name": "furniture.add",
+   "params": {
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "orient": {
+      "description": "W, N, E, S, SW, NW, NE, SE",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "group",
+     "index",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Objects on a floor.",
+   "mutates": false,
+   "name": "object.list",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Delete an object by index (object.list) on a floor.",
+   "mutates": true,
+   "name": "object.delete",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move an object to x,y.",
+   "mutates": true,
+   "name": "object.move",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "index",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Building templates.",
+   "mutates": false,
+   "name": "template.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Resize the building (Resize Building). offsetX/offsetY move the old content inside the new size.",
+   "mutates": true,
+   "name": "building.resize",
+   "params": {
+    "properties": {
+     "allowCrop": {
+      "description": "Must be true when content would fall outside; default false",
+      "type": "boolean"
+     },
+     "height": {
+      "type": "integer"
+     },
+     "offsetX": {
+      "description": "Where the old x=0 lands; default 0",
+      "type": "integer"
+     },
+     "offsetY": {
+      "description": "Where the old y=0 lands; default 0",
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Rotate the whole building 90 degrees (Rotate Right / Rotate Left).",
+   "mutates": true,
+   "name": "building.rotate",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "right (default) or left",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Mirror the whole building (Flip Horizontal / Flip Vertical).",
+   "mutates": true,
+   "name": "building.flip",
+   "params": {
+    "properties": {
+     "axis": {
+      "description": "horizontal (default, mirrors west-east) or vertical",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Crop the building: crop = selection (room selection), minimum (smallest box with content) or rect (x, y, w, h).",
+   "mutates": true,
+   "name": "building.crop",
+   "params": {
+    "properties": {
+     "crop": {
+      "description": "selection, minimum or rect",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "crop"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Building tiles (Building Properties), key values, basement access and size.",
+   "mutates": false,
+   "name": "building.properties",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set building tiles by slot, like the Building Properties dialog (roofs follow RoofCap/RoofSlope).",
+   "mutates": true,
+   "name": "building.setProperties",
+   "params": {
+    "properties": {
+     "tiles": {
+      "description": "{slot: tile}; slots from building.properties; empty tile = none",
+      "type": "object"
+     }
+    },
+    "required": [
+     "tiles"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Building key values (KeyValues dialog).",
+   "mutates": false,
+   "name": "building.keyValues",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set, replace or remove building key values.",
+   "mutates": true,
+   "name": "building.setKeyValues",
+   "params": {
+    "properties": {
+     "remove": {
+      "description": "Keys to remove",
+      "type": "array"
+     },
+     "replace": {
+      "description": "true = values becomes the whole set; default false (merge)",
+      "type": "boolean"
+     },
+     "values": {
+      "description": "{key: value}",
+      "type": "object"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a floor (Remove Current Floor). Default: the current floor.",
+   "mutates": true,
+   "name": "floor.remove",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move a floor to another position in the stack (Floors dialog Move Up/Down).",
+   "mutates": true,
+   "name": "floor.move",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     },
+     "to": {
+      "description": "New level index",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level",
+     "to"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Insert an empty floor below a level (Add Floor Below). Default: below the current floor.",
+   "mutates": true,
+   "name": "floor.addBelow",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Basement access (x, y, dir) or null.",
+   "mutates": false,
+   "name": "basement.access",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the basement access (Basement Access North/West/None, Basement Access tool).",
+   "mutates": true,
+   "name": "basement.setAccess",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "N, W or none",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dir"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move the basement access by dx, dy (Move Basement Access).",
+   "mutates": true,
+   "name": "basement.moveAccess",
+   "params": {
+    "properties": {
+     "dx": {
+      "type": "integer"
+     },
+     "dy": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a room: name, internalName, color and tiles (Rooms dialog). exterior/exteriorTrim set the building-wide exterior wall.",
+   "mutates": true,
+   "name": "room.edit",
+   "params": {
+    "properties": {
+     "ceiling": {
+      "type": "string"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": "string"
+     },
+     "exterior": {
+      "description": "Building ExteriorWall entry (shared by all rooms)",
+      "type": "string"
+     },
+     "exteriorTrim": {
+      "description": "Building ExteriorWallTrim entry",
+      "type": "string"
+     },
+     "floor": {
+      "description": "Entry in floors",
+      "type": "string"
+     },
+     "grimeFloor": {
+      "type": "string"
+     },
+     "grimeWall": {
+      "type": "string"
+     },
+     "interior": {
+      "description": "Entry in interior_walls",
+      "type": "string"
+     },
+     "interiorTrim": {
+      "description": "Entry in interior_wall_trim",
+      "type": "string"
+     },
+     "internalName": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "room": {
+      "description": "Index, name or internalName",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "{slot: tile} with Room slots (InteriorWall, InteriorWallTrim, Floor, GrimeFloor, GrimeWall, Ceiling)",
+      "type": "object"
+     }
+    },
+    "required": [
+     "room"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Delete a room type and erase it from every floor (Rooms dialog Remove).",
+   "mutates": true,
+   "name": "room.delete",
+   "params": {
+    "properties": {
+     "room": {
+      "description": "Index, name or internalName",
+      "type": "string"
+     }
+    },
+    "required": [
+     "room"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every roof type name accepted by roof.add/roof.edit.",
+   "mutates": false,
+   "name": "roof.types",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a roof object (index from object.list): type, size, depth, caps, position and cap/slope/top tiles.",
+   "mutates": true,
+   "name": "roof.edit",
+   "params": {
+    "properties": {
+     "capTiles": {
+      "type": "string"
+     },
+     "cappedE": {
+      "type": "boolean"
+     },
+     "cappedN": {
+      "type": "boolean"
+     },
+     "cappedS": {
+      "type": "boolean"
+     },
+     "cappedW": {
+      "type": "boolean"
+     },
+     "depth": {
+      "type": "number"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "slopeTiles": {
+      "type": "string"
+     },
+     "topTiles": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Draw free tiles on a floor layer (Draw Tiles tool): one tile over x,y,w,h, or a list of cells.",
+   "mutates": true,
+   "name": "btile.paint",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "[{x, y, tile}] instead of x/y/w/h/tile",
+      "type": "array"
+     },
+     "h": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Floor, FloorOverlay, Walls, Furniture... (btile.list shows the layers)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "tileset_index, e.g. fixtures_bathroom_01_0",
+      "type": "string"
+     },
+     "w": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Erase free tiles in x,y,w,h on one layer, or on every layer with layer \"*\".",
+   "mutates": true,
+   "name": "btile.erase",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Layer name or *",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Free tiles of a floor (all layers or one), optionally in x,y,w,h; also lists the layer names.",
+   "mutates": false,
+   "name": "btile.list",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "limit": {
+      "description": "Default 5000",
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint grime (Floor Grime / wall grime tiles) over x,y,w,h; empty tile or erase=true erases.",
+   "mutates": true,
+   "name": "grime.paint",
+   "params": {
+    "properties": {
+     "erase": {
+      "type": "boolean"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "kind": {
+      "description": "floor (FloorGrime layer) or wall (WallGrime layer)",
+      "type": "string"
+     },
+     "layer": {
+      "description": "Override the layer, e.g. FloorGrime2 or WallGrime2",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the room selection (Select Rooms tool); empty w/h clears it.",
+   "mutates": true,
+   "name": "rooms.select",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Copy rooms, free tiles and objects in an area to the bridge clipboard (default area: the room selection).",
+   "mutates": false,
+   "name": "rooms.copy",
+   "params": {
+    "properties": {
+     "allLevels": {
+      "description": "Every floor; default only level",
+      "type": "boolean"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "objects": {
+      "description": "Include objects touching the area; default true",
+      "type": "boolean"
+     },
+     "tiles": {
+      "description": "Include free tiles; default true",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Copy like rooms.copy, then erase the rooms, tiles and objects from the area.",
+   "mutates": true,
+   "name": "rooms.cut",
+   "params": {
+    "properties": {
+     "allLevels": {
+      "description": "Every floor; default only level",
+      "type": "boolean"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "objects": {
+      "description": "Include objects touching the area; default true",
+      "type": "boolean"
+     },
+     "tiles": {
+      "description": "Include free tiles; default true",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paste the bridge clipboard with its top-left at x,y (rooms: auto reuses matching rooms, new always adds copies).",
+   "mutates": true,
+   "name": "rooms.paste",
+   "params": {
+    "properties": {
+     "clip": {
+      "description": "Drop what falls outside the building instead of failing",
+      "type": "boolean"
+     },
+     "level": {
+      "description": "Level of the first copied floor",
+      "type": "integer"
+     },
+     "rooms": {
+      "description": "auto (default), match (by internalName) or new",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move rooms and free tiles in an area by dx,dy (Select and Move Rooms; objects=true is the Shift drag, allLevels the Ctrl drag).",
+   "mutates": true,
+   "name": "rooms.move",
+   "params": {
+    "properties": {
+     "allLevels": {
+      "type": "boolean"
+     },
+     "dx": {
+      "type": "integer"
+     },
+     "dy": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "objects": {
+      "description": "Move objects touching the area too; default false",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dx",
+     "dy"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Apply a template to the open building: its building tiles and its rooms (merge updates rooms with the same internalName, add only adds missing ones, tiles skips rooms).",
+   "mutates": true,
+   "name": "template.apply",
+   "params": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "rooms": {
+      "description": "merge (default), add or tiles",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create a template from the open building's tiles and rooms (Template From Building) and save the templates file.",
+   "mutates": true,
+   "name": "template.fromBuilding",
+   "params": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "overwrite": {
+      "description": "Replace a template with the same name; default false",
+      "type": "boolean"
+     },
+     "save": {
+      "description": "Write BuildingTemplates.txt; default true",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Write the templates to BuildingTemplates.txt, or export them to path.",
+   "mutates": false,
+   "name": "template.save",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Export file; default the editor's BuildingTemplates.txt",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Export the open building as a .tmx map (Export TMX), no dialog.",
+   "mutates": false,
+   "name": "building.exportTmx",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Output .tmx file",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Export the open building as a new binary .pzby (Export New Binary), no dialog. Returns the basements.lua line when it has one.",
+   "mutates": false,
+   "name": "building.exportBinary",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "Output folder; default the folder of the .tbx",
+      "type": "string"
+     },
+     "name": {
+      "description": "Base name; default the .tbx name (a ba_ prefix marks a basement access building)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Gap Check and validation: rooms without floor tiles, missing walls, bad objects, unlit rooms, unused rooms, missing tilesets.",
+   "mutates": false,
+   "name": "check.building",
+   "params": {
+    "properties": {
+     "gapBackground": {
+      "description": "Also turn the view's Gap Check Background on/off",
+      "type": "boolean"
+     },
+     "limit": {
+      "description": "Max issues listed; default 500",
+      "type": "integer"
+     },
+     "walls": {
+      "description": "Check wall gaps around rooms; default true",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Rooms (per floor and connected part) without a light switch, like Highlight Unlit Rooms.",
+   "mutates": false,
+   "name": "building.unlitRooms",
+   "params": {
+    "properties": {
+     "highlight": {
+      "description": "Also turn Highlight Unlit Rooms on/off in the view",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Switch to an open building by index (from doc.list) or path.",
+   "mutates": false,
+   "name": "doc.activate",
+   "params": {
+    "properties": {
+     "index": {
+      "description": "Position in doc.list",
+      "type": "integer"
+     },
+     "path": {
+      "description": "Path of an open .tbx",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the active building. Refuses unsaved changes unless force.",
+   "mutates": false,
+   "name": "doc.close",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Close even with unsaved changes (they are lost)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Center the building views on a tile (optionally on another floor).",
+   "mutates": false,
+   "name": "view.center",
+   "params": {
+    "properties": {
+     "level": {
+      "description": "Floor to show; default the current one",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Views follow each edit (default on). Returns the current setting.",
+   "mutates": false,
+   "name": "view.follow",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show a floor (current level), like Up/Down Level.",
+   "mutates": false,
+   "name": "view.level",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the zoom scale of the building views (1 = 100%).",
+   "mutates": false,
+   "name": "view.zoom",
+   "params": {
+    "properties": {
+     "scale": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "scale"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game).",
+   "mutates": false,
+   "name": "app.paths",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set shared paths for all three editors. Tiles changes apply after app.restart.",
+   "mutates": false,
+   "name": "app.setPaths",
+   "params": {
+    "properties": {
+     "config": {
+      "description": "Configuration catalogs folder",
+      "type": "string"
+     },
+     "game": {
+      "description": "Project Zomboid install folder",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Folder with tile PNG sheets (or its 1x/2x subfolder)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force.",
+   "mutates": false,
+   "name": "app.restart",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Restart even with unsaved changes (they are lost)",
+      "type": "boolean"
+     },
+     "reopen": {
+      "description": "Reopen the open documents and restore the camera after the restart (default true)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Export a building to .tmx (no dialog) and place it in the map open in TileZed at x,y through TileZed's lot.add. mode lot (default): lot object in <level>_Lots; mode merge: copy its tiles into the map. TileZed must be running.",
+   "mutates": false,
+   "name": "building.toMap",
+   "params": {
+    "properties": {
+     "level": {
+      "description": "Map level, default 0",
+      "type": "integer"
+     },
+     "mode": {
+      "description": "lot or merge",
+      "type": "string"
+     },
+     "tbx": {
+      "description": "Building file; default the active building",
+      "type": "string"
+     },
+     "timeout": {
+      "description": "Milliseconds to wait for TileZed, default 60000",
+      "type": "integer"
+     },
+     "tmx": {
+      "description": "Where to write the .tmx; default next to the .tbx",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Roof objects (all floors, or one level).",
+   "mutates": false,
+   "name": "roof.list",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Delete a roof by index (from roof.list) on a level, or all roofs of the level with all=true.",
+   "mutates": true,
+   "name": "roof.delete",
+   "params": {
+    "properties": {
+     "all": {
+      "description": "Every roof on the level",
+      "type": "boolean"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Flood fill from x,y: the connected cells holding the same room as x,y (or empty) get the room. Free-standing walls stop the fill unless walls=false. room \"\" erases.",
+   "mutates": true,
+   "name": "room.fill",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     },
+     "room": {
+      "description": "Index, name or internalName; empty string erases",
+      "type": "string"
+     },
+     "walls": {
+      "description": "Walls block the fill (default true)",
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "room",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "New building w x h from a template (template.list), with the template's first room (or room) painted over the whole footprint on every floor.",
+   "mutates": false,
+   "name": "building.fromTemplate",
+   "params": {
+    "properties": {
+     "floors": {
+      "description": "Default 1",
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Save here right away",
+      "type": "string"
+     },
+     "room": {
+      "description": "Template room name or internalName; default the first; empty string = no room",
+      "type": "string"
+     },
+     "template": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "template",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Insert a copy of floor from (rooms and objects) at index to (default: on top).",
+   "mutates": true,
+   "name": "floor.copy",
+   "params": {
+    "properties": {
+     "from": {
+      "type": "integer"
+     },
+     "objects": {
+      "description": "Copy doors, windows, walls, furniture, roofs... (default true)",
+      "type": "boolean"
+     },
+     "rooms": {
+      "description": "Copy the room grid (default true)",
+      "type": "boolean"
+     },
+     "to": {
+      "description": "Default: above the top floor",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "from"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as building.exportTmx.",
+   "mutates": false,
+   "name": "export.tmx",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Output .tmx file",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as building.exportBinary.",
+   "mutates": false,
+   "name": "export.binary",
+   "params": {
+    "properties": {
+     "dir": {
+      "description": "Output folder; default the folder of the .tbx",
+      "type": "string"
+     },
+     "name": {
+      "description": "Base name; default the .tbx name (a ba_ prefix marks a basement access building)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as roof.add.",
+   "mutates": true,
+   "name": "roofCorner.add",
+   "params": {
+    "properties": {
+     "capTiles": {
+      "description": "Entry in roof_caps; default the building RoofCap",
+      "type": "string"
+     },
+     "cappedE": {
+      "type": "boolean"
+     },
+     "cappedN": {
+      "type": "boolean"
+     },
+     "cappedS": {
+      "type": "boolean"
+     },
+     "cappedW": {
+      "type": "boolean"
+     },
+     "depth": {
+      "description": "0, 0.5, 1, 1.5, 2, 2.5 or 3; default automatic",
+      "type": "number"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "slopeTiles": {
+      "description": "Entry in roof_slopes; default the building RoofSlope",
+      "type": "string"
+     },
+     "topTiles": {
+      "description": "Entry in roof_tops; default the building RoofTop",
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h",
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Same as btile.paint.",
+   "mutates": true,
+   "name": "tiles.paint",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "[{x, y, tile}] instead of x/y/w/h/tile",
+      "type": "array"
+     },
+     "h": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Floor, FloorOverlay, Walls, Furniture... (btile.list shows the layers)",
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "tile": {
+      "description": "tileset_index, e.g. fixtures_bathroom_01_0",
+      "type": "string"
+     },
+     "w": {
+      "description": "default 1",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer"
+    ],
+    "type": "object"
+   }
+  }
+ ]
+}

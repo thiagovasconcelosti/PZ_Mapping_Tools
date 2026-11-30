@@ -148,6 +148,7 @@ public:
     { return mTileLayersPanel; }
 
     BmpClipboard *bmpClipboard() const;
+    void bridgeAddMapDocument(MapDocument *mapDocument) { addMapDocument(mapDocument); }
 #endif
 
 public slots:

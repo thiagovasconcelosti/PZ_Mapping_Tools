@@ -188,6 +188,9 @@ static void cancellationHook(lua_State *L, lua_Debug *)
 }
 }
 
+static bool runLoadedChunk(lua_State *L, int status, PROGRESS &progress,
+                           QElapsedTimer &elapsed, QString &output);
+
 bool LuaScript::dofile(const QString &f, QString &output)
 {
     lua_State *L = init();
@@ -204,6 +207,30 @@ bool LuaScript::dofile(const QString &f, QString &output)
     lua_setglobal(L, "scriptDirectory");
 
     int status = luaL_loadfile(L, cstring(f));
+    return runLoadedChunk(L, status, progress, elapsed, output);
+}
+
+bool LuaScript::dostring(const QString &code, const QString &chunkName, QString &output)
+{
+    lua_State *L = init();
+
+    PROGRESS progress(qApp->tr("Running Lua script: %1").arg(chunkName),
+                      LuaConsole::instance(), true);
+    QElapsedTimer elapsed;
+    elapsed.start();
+
+    tolua_pushusertype(L, &mMap, "LuaMap");
+    lua_setglobal(L, "map");
+
+    const QByteArray utf8 = code.toUtf8();
+    const QByteArray name = QByteArray("=") + chunkName.toUtf8();
+    int status = luaL_loadbuffer(L, utf8.constData(), size_t(utf8.size()), name.constData());
+    return runLoadedChunk(L, status, progress, elapsed, output);
+}
+
+static bool runLoadedChunk(lua_State *L, int status, PROGRESS &progress,
+                           QElapsedTimer &elapsed, QString &output)
+{
     if (status == LUA_OK) {
         int base = lua_gettop(L);
         lua_pushcfunction(L, traceback);
@@ -319,7 +346,8 @@ void LuaTileLayer::setTile(int x, int y, Tile *tile)
 {
     // Forbid changing tiles outside the current tile selection.
     // See the PaintTileLayer undo command.
-    if (mMap && !mMap->mSelection.isEmpty() && !mMap->mSelection.contains(QPoint(x, y)))
+    if (mMap && mMap->mClipToSelection && !mMap->mSelection.isEmpty()
+            && !mMap->mSelection.contains(QPoint(x, y)))
         return;
 
     initClone();
@@ -1358,6 +1386,7 @@ LuaObjectGroup::LuaObjectGroup(const char *name, int x, int y, int width, int he
         mName = MapComposite::layerNameWithoutPrefix(mName);
     }
     mCloneObjectGroup = new ObjectGroup(mName, x, y, width, height);
+    mCloneObjectGroup->setLevel(mLevel);
     mClone = mCloneObjectGroup;
 }
 

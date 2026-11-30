@@ -22,6 +22,8 @@
 
 #include "commandlineparser.h"
 #include "mainwindow.h"
+#include "tilezedbridge.h"
+#include "buildingedbridge.h"
 #include "languagemanager.h"
 #include "preferences.h"
 #include "pztoolsbuild.h"
@@ -237,6 +239,7 @@ int main(int argc, char *argv[])
                 pendingBuildingFiles.append(fileName);
         });
         buildingEditor.show();
+        BuildingEditor::startBuildingEdBridge(&buildingEditor);
         buildingEditor.readSettings();
         QTimer::singleShot(0, &buildingEditor,
                            [&buildingEditor,
@@ -278,6 +281,7 @@ int main(int argc, char *argv[])
 #endif
     w.show();
 #ifdef ZOMBOID
+    startTileZedBridge(&w);
     a.setActivationWindow(&w);
     w.connect(&a, &QtSingleApplication::messageReceived, &w, qOverload<const QString&>(&MainWindow::openFile));
     w.readSettings();
@@ -323,14 +327,19 @@ int main(int argc, char *argv[])
         } else {
             qWarning() << "Automatic TileZed session restore skipped after "
                           "an unclean shutdown.";
-            QMessageBox::warning(
-                        &w, QObject::tr("TileZed Session Recovery"),
+            // Non-modal: a blocking box here would stall remote (pzbridge) clients.
+            QMessageBox *recovery = new QMessageBox(
+                        QMessageBox::Warning, QObject::tr("TileZed Session Recovery"),
                         QObject::tr(
                             "TileZed did not close cleanly last time.\n\n"
                             "Automatic document restoration was skipped to "
                             "avoid repeating a startup crash. Your map files "
                             "were not changed; open the required file "
-                            "manually after checking settings/logs."));
+                            "manually after checking settings/logs."),
+                        QMessageBox::Ok, &w);
+            recovery->setAttribute(Qt::WA_DeleteOnClose);
+            recovery->setModal(false);
+            recovery->show();
         }
     }
 #ifdef ZOMBOID

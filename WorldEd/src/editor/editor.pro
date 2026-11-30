@@ -4,6 +4,7 @@ include(../qtlockedfile/qtlockedfile.pri)
 include(../lua/lua.pri)
 include(../quazip-1.1/quazip/quazip.pri)
 include(../zlib/zlib.pri)
+include(../../../shared/pzbridge/pzbridge.pri)
 
 QT       += core gui xml network concurrent
 contains(QT_CONFIG, opengl): QT += opengl
@@ -415,6 +416,9 @@ RESOURCES += \
     RC_FILE = worlded.rc
 
 INCLUDEPATH += .
+
+SOURCES += worldedbridge.cpp worldedpathsbridge.cpp
+HEADERS += worldedbridge.h worldedpathsbridge.h worldedbridgeexports.h
 
 isEmpty(INSTALL_ONLY_BUILD) {
     CONFIG_PREFIX = $${target.path}
