@@ -74,7 +74,7 @@ def test_auth(tz):
 
 def test_fluxo_tilezed(tz):
     mb, c = tz
-    assert c.call("app.info")["protocol"] == "0.1"
+    assert c.call("app.info")["protocol"] == "0.2"
     c.call("doc.new", {"width": 50, "height": 50, "layers": ["0_Floor", "0_Walls", "1_Floor", "1_Walls"]})
     names = [L["name"] for L in c.call("layer.list")["layers"]]
     assert "0_Floor" in names and "1_Walls" in names

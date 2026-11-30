@@ -9,6 +9,7 @@
 #include <QList>
 #include <QObject>
 #include <QPointer>
+#include <QRect>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -23,7 +24,7 @@ class QTimer;
 
 namespace PzBridge {
 
-static const char *const ProtocolVersion = "0.1";
+static const char *const ProtocolVersion = "0.2";
 
 enum ErrorCode {
     ParseError = -32700,
@@ -37,6 +38,7 @@ enum ErrorCode {
     Busy = -32004,
     ScriptError = -32005,
     Paused = -32006,
+    Cancelled = -32007,
     InternalError = -32010
 };
 
@@ -54,6 +56,10 @@ struct Context
     bool dryRun = false;
     QString label;
     QString method;
+    // Area the handler changed (tile coordinates). Optional: when left
+    // empty the server infers it from the params (x/y/w/h, rects, points...).
+    QRect changed;
+    int changedLevel = 0;
 };
 
 typedef std::function<QJsonValue(const QJsonObject &params, Context &ctx)> Handler;
@@ -107,6 +113,39 @@ public:
     void setPaused(bool paused);
     bool isExecuting() const { return mDepth > 0; }
 
+    // Step mode: every command waits for approveStep() (Apply in the dock,
+    // or queue.step). Off by default; when off nothing ever waits.
+    bool isStepMode() const { return mStepMode; }
+    void setStepMode(bool enabled);
+    bool isWaitingForStep() const { return mWaitingStep; }
+    QString waitingStepText() const { return mWaitingText; }
+    void approveStep();
+    // Stops the running batch between two items (it answers Cancelled and is
+    // undone) and drops the queued requests. Returns how many were dropped.
+    int cancelAll();
+    int queuedCount() const { return mQueue.size(); }
+    // Widget that keeps receiving clicks while a batch pumps events (the dock).
+    void setControlArea(QWidget *widget) { mControlArea = widget; }
+
+    // Handlers may report the area they changed (in addition to Context::changed).
+    void noteEdited(const QRect &rect, int level = 0);
+    QRect lastEditedRect() const { return mLastEdited; }
+    int lastEditedLevel() const { return mLastEditedLevel; }
+
+    bool hasMethod(const QString &name) const { return mMethods.contains(name); }
+    // Checks a call against the method's schema without running it.
+    QJsonArray validateParams(const QString &method, const QJsonObject &params,
+                              QJsonArray *warnings = nullptr) const;
+    QStringList suggestMethods(const QString &name) const;
+
+    // Documents and camera kept across app.restart. Without handlers the
+    // server uses doc.list / doc.open / view.get / view.center / view.zoom.
+    void setSessionHandlers(std::function<QJsonObject()> save,
+                            std::function<void(const QJsonObject &)> restore)
+    { mSessionSave = save; mSessionRestore = restore; }
+    bool saveSession();
+    static QString sessionFilePath(const QString &editor);
+
     QUndoStack *undoStack() const;
     QImage capture(const QJsonObject &params) const;
 
@@ -118,6 +157,12 @@ signals:
     void commandStarted(const QString &method, const QString &label);
     void commandFinished(const QString &method, bool ok, const QString &message, int elapsedMs);
     void pausedChanged(bool paused);
+    void stepModeChanged(bool enabled);
+    // Empty method: nothing is waiting any more.
+    void stepWaiting(const QString &method, const QString &label);
+    void progress(int done, int total);
+    void edited(const QRect &rect, int level);
+    void cancelled();
 
 private:
     struct Client
@@ -134,6 +179,7 @@ private:
         QPointer<QTcpSocket> socket;
         QString inboxFile;
         QJsonValue message;
+        qint64 queuedAt = 0;
     };
 
     void registerCoreMethods();
@@ -142,6 +188,21 @@ private:
     void onDisconnected(QTcpSocket *socket);
     void enqueue(const Pending &pending);
     void processQueue();
+    bool isImmediate(const QString &method) const;
+    void respondError(const Pending &pending, int code, const QString &message,
+                      const QJsonValue &data = QJsonValue());
+    void pumpEvents();
+    void waitForStep(const QString &method, const QString &label);
+    void waitWhilePaused();
+    void throwIfCancelled(int done, int total);
+    void emitProgress(int done, int total);
+    void recordEdit(const QString &method, const QJsonObject &params,
+                    const QJsonValue &result, const Context &ctx);
+    void finishEdits(const QString &method);
+    QJsonValue runBatch(const QJsonObject &params, Context &ctx);
+    QJsonObject defaultSessionSave();
+    void defaultSessionRestore(const QJsonObject &session);
+    void restoreSession();
     QJsonObject handleMessage(const QJsonValue &message, Client *client);
     QJsonValue dispatch(const QString &method, const QJsonObject &params, bool topLevel);
     void send(QTcpSocket *socket, const QJsonObject &message);
@@ -176,6 +237,24 @@ private:
     QString mInboxRoot;
     QTimer *mInboxTimer = nullptr;
     QSet<QString> mInboxInFlight;
+
+    bool mStepMode = false;
+    bool mWaitingStep = false;
+    bool mStepApproved = false;
+    QString mWaitingText;
+    bool mCancelRequested = false;
+    QPointer<QWidget> mControlArea;
+    QJsonValue mCurrentId;
+    QPointer<QTcpSocket> mCurrentSocket;
+    bool mCurrentWantsProgress = false;
+    QRect mEditRect;
+    int mEditLevel = 0;
+    QRect mLastEdited;
+    int mLastEditedLevel = 0;
+    QJsonObject mResponseEdited;
+    std::function<QJsonObject()> mSessionSave;
+    std::function<void(const QJsonObject &)> mSessionRestore;
+    QJsonObject mPendingSession;
 };
 
 } // namespace PzBridge

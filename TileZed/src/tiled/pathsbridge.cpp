@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QJsonObject>
 #include <QProcess>
 #include <QTimer>
@@ -70,15 +71,25 @@ void registerPathMethods(Server *s)
 
     QJsonObject restartProps;
     restartProps.insert(QStringLiteral("force"), schemaType("boolean", QStringLiteral("Restart even with unsaved changes (they are lost)")));
+    restartProps.insert(QStringLiteral("reopen"), schemaType("boolean", QStringLiteral("Reopen the open documents and restore the camera after the restart (default true)")));
     s->addMethod(QStringLiteral("app.restart"),
-                 QStringLiteral("Restart this editor (same executable and arguments). Refuses with unsaved changes unless force."),
+                 QStringLiteral("Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force."),
                  false, schemaObject(restartProps),
                  [s](const QJsonObject &p, Context &ctx) -> QJsonValue {
         const bool force = boolParam(p, "force", false);
         QUndoStack *stack = s->undoStack();
-        if (!force && stack && !stack->isClean())
-            throw Error(Busy, QStringLiteral("Unsaved changes. Save first or pass force=true."));
+        if (!force && stack && !stack->isClean()) {
+            QJsonObject data;
+            data.insert(QStringLiteral("retryable"), false);
+            throw Error(Busy, QStringLiteral("Unsaved changes. Save first or pass force=true."), data);
+        }
+        const bool reopen = boolParam(p, "reopen", true);
+        bool sessionSaved = false;
         if (!ctx.dryRun) {
+            if (reopen)
+                sessionSaved = s->saveSession();
+            else
+                QFile::remove(Server::sessionFilePath(s->editor()));
             QTimer::singleShot(200, qApp, []() {
                 QStringList args = QCoreApplication::arguments();
                 if (!args.isEmpty())
@@ -89,6 +100,7 @@ void registerPathMethods(Server *s)
         }
         QJsonObject r;
         r.insert(QStringLiteral("restarting"), !ctx.dryRun);
+        r.insert(QStringLiteral("sessionSaved"), sessionSaved);
         return r;
     });
 }

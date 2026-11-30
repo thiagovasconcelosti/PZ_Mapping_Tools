@@ -1,5 +1,5 @@
 {
- "protocol": "0.1",
+ "protocol": "0.2",
  "errors": {
   "-32700": "parse_error",
   "-32600": "invalid_request",
@@ -12,6 +12,7 @@
   "-32004": "busy",
   "-32005": "script_error",
   "-32006": "paused",
+  "-32007": "cancelled",
   "-32010": "internal"
  },
  "methods": [
@@ -44,7 +45,11 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "app.ping",
@@ -72,7 +77,11 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "app.info",
@@ -112,7 +121,11 @@
       ]
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "app.methods",
@@ -137,7 +150,11 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "doc.list",
@@ -162,7 +179,11 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "doc.open",
@@ -193,7 +214,11 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "doc.new",
@@ -238,7 +263,10 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "doc.save",
@@ -271,7 +299,11 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "doc.close",
@@ -304,7 +336,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "doc.activate",
@@ -339,7 +374,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "undo.undo",
@@ -373,7 +411,11 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "undo.redo",
@@ -407,7 +449,11 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "undo.history",
@@ -440,7 +486,11 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "undo.begin",
@@ -475,7 +525,11 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "undo.end",
@@ -505,7 +559,11 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "batch",
@@ -541,6 +599,21 @@
      },
      "stopOnError": {
       "type": "boolean"
+     },
+     "delayMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "description": "Pausa entre comandos (para ver)"
+     },
+     "progress": {
+      "type": "boolean",
+      "description": "Manda eventos progress {id, done, total} nesta conexão"
+     },
+     "progressEvery": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Progresso a cada N comandos (padrão 50; e a cada 250 ms)"
      },
      "editor": {
       "type": "string",
@@ -586,7 +659,11 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "action.list",
@@ -616,7 +693,11 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "action.trigger",
@@ -669,7 +750,11 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "view.center",
@@ -712,7 +797,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "view.zoom",
@@ -748,7 +836,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "view.level",
@@ -784,7 +875,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "view.follow",
@@ -819,7 +913,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "view.capture",
@@ -867,6 +964,24 @@
       "type": "number",
       "exclusiveMinimum": 0
      },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "h": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "window": {
+      "type": "boolean",
+      "description": "Janela inteira em vez da vista do mapa"
+     },
      "path": {
       "type": "string"
      },
@@ -900,7 +1015,492 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "queue.status",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Estado da fila: pausada, passo a passo, comando esperando Aplicar, pedidos na fila.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "paused": {
+      "type": "boolean"
+     },
+     "stepMode": {
+      "type": "boolean"
+     },
+     "waitingStep": {
+      "type": "boolean"
+     },
+     "waiting": {
+      "type": "string"
+     },
+     "queued": {
+      "type": "integer"
+     },
+     "executing": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "queue.pause",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Segura a fila: pedidos e o lote em andamento (entre 2 itens) esperam queue.resume. Atendido na hora, mesmo com lote rodando.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "paused": {
+      "type": "boolean"
+     },
+     "stepMode": {
+      "type": "boolean"
+     },
+     "waitingStep": {
+      "type": "boolean"
+     },
+     "waiting": {
+      "type": "string"
+     },
+     "queued": {
+      "type": "integer"
+     },
+     "executing": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "queue.resume",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Solta a fila pausada.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "paused": {
+      "type": "boolean"
+     },
+     "stepMode": {
+      "type": "boolean"
+     },
+     "waitingStep": {
+      "type": "boolean"
+     },
+     "waiting": {
+      "type": "string"
+     },
+     "queued": {
+      "type": "integer"
+     },
+     "executing": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "queue.cancel",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Para o lote em andamento entre 2 itens (responde cancelled e desfaz) e descarta a fila.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "running": {
+      "type": "boolean"
+     },
+     "dropped": {
+      "type": "integer"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "queue.step",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "No modo passo a passo, aplica o comando que está esperando (= botão Aplicar).",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "approved": {
+      "type": "boolean"
+     },
+     "command": {
+      "type": "string"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "view.stepMode",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Modo passo a passo: cada comando espera Aplicar no painel API (ou queue.step). Padrão desligado; desligado nada espera.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "view.get",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Câmera de cada mapa aberto: tile central (x, y), zoom e andar.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "scale": {
+      "type": "number"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "docs": {
+      "type": "array"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "view.highlight",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Pisca a área que cada chamada mudou (ligado por padrão). O evento 'edited' traz o mesmo retângulo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 10000
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "ms": {
+      "type": "integer"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "app.paths",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Pastas compartilhadas (Tiles, catálogos de config, jogo) e se são válidas.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "config": {
+      "type": "string"
+     },
+     "configValid": {
+      "type": "boolean"
+     },
+     "tiles": {
+      "type": "string"
+     },
+     "tilesValid": {
+      "type": "boolean"
+     },
+     "game": {
+      "type": "string"
+     },
+     "gameValid": {
+      "type": "boolean"
+     },
+     "settingsFile": {
+      "type": "string"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "app.setPaths",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Define as pastas compartilhadas. Tiles/config valem após app.restart.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "tiles": {
+      "type": "string"
+     },
+     "config": {
+      "type": "string"
+     },
+     "game": {
+      "type": "string"
+     },
+     "dryRun": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "restartRequired": {
+      "type": "boolean"
+     },
+     "tiles": {
+      "type": "string"
+     },
+     "tilesValid": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
+  },
+  {
+   "name": "app.restart",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Reinicia o editor e reabre os documentos com a câmera. Recusa com alterações não salvas, salvo force.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "force": {
+      "type": "boolean"
+     },
+     "reopen": {
+      "type": "boolean",
+      "description": "Reabrir docs e câmera (padrão true)"
+     },
+     "dryRun": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "restarting": {
+      "type": "boolean"
+     },
+     "sessionSaved": {
+      "type": "boolean"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "events.subscribe",
@@ -923,7 +1523,15 @@
         "doc.changed",
         "doc.saved",
         "doc.opened",
-        "error"
+        "error",
+        "edited",
+        "progress",
+        "selection.changed",
+        "step.waiting",
+        "step.mode",
+        "queue.waiting",
+        "queue.cancelled",
+        "session.restored"
        ]
       }
      }
@@ -938,7 +1546,11 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged"
+   ]
   },
   {
    "name": "layer.list",
@@ -966,7 +1578,10 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "layer.add",
@@ -1026,7 +1641,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "layer.remove",
@@ -1075,7 +1693,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "layer.rename",
@@ -1129,7 +1748,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "layer.visible",
@@ -1182,7 +1802,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "tile.set",
@@ -1246,7 +1867,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.get",
@@ -1291,7 +1915,10 @@
       "description": "\"\" = vazio"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.fill",
@@ -1365,7 +1992,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.erase",
@@ -1434,7 +2064,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tile.line",
@@ -1505,7 +2138,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "tile.polygon",
@@ -1572,7 +2206,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "tile.replace",
@@ -1647,7 +2282,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "tileset.list",
@@ -1675,7 +2313,8 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "tileset.add",
@@ -1723,7 +2362,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "tile.search",
@@ -1763,7 +2403,8 @@
       }
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "bmp.paint",
@@ -1858,7 +2499,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "bmp.rules",
@@ -1886,7 +2528,8 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "bmp.blends",
@@ -1914,7 +2557,8 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "bmp.apply",
@@ -1982,7 +2626,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "automap.run",
@@ -2053,7 +2698,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "roomdef.add",
@@ -2120,7 +2766,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "roomdef.list",
@@ -2152,7 +2799,8 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "selection.set",
@@ -2194,7 +2842,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "selection.get",
@@ -2222,7 +2873,10 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "lot.convert",
@@ -2268,7 +2922,8 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "lua.exec",
@@ -2323,7 +2978,10 @@
      },
      "result": {}
     }
-   }
+   },
+   "implemented": [
+    "tilezed"
+   ]
   },
   {
    "name": "building.new",
@@ -2365,7 +3023,10 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "building.resize",
@@ -2419,7 +3080,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "building.rotate",
@@ -2465,7 +3127,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "building.flip",
@@ -2511,7 +3174,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "building.properties",
@@ -2602,7 +3266,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "building.keyValues",
@@ -2657,7 +3322,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "floor.add",
@@ -2703,7 +3369,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "floor.remove",
@@ -2751,7 +3420,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "floor.move",
@@ -2803,7 +3473,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "floor.select",
@@ -2836,7 +3507,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "room.create",
@@ -2903,7 +3577,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "room.edit",
@@ -2977,7 +3654,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "room.delete",
@@ -3029,7 +3707,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "room.paint",
@@ -3111,7 +3790,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "wall.add",
@@ -3188,7 +3870,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "door.add",
@@ -3264,7 +3949,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "window.add",
@@ -3340,7 +4028,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "stairs.add",
@@ -3412,7 +4103,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "furniture.list",
@@ -3443,7 +4137,10 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "furniture.add",
@@ -3515,7 +4212,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "roof.add",
@@ -3652,7 +4352,10 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "roof.edit",
@@ -3783,7 +4486,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "roofCorner.add",
@@ -3895,7 +4599,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "object.list",
@@ -3927,7 +4632,10 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "object.move",
@@ -3990,7 +4698,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "object.delete",
@@ -4039,7 +4750,10 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "tiles.paint",
@@ -4167,7 +4881,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "grime.paint",
@@ -4295,7 +5010,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "template.list",
@@ -4323,7 +5039,10 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": [
+    "buildinged"
+   ]
   },
   {
    "name": "template.apply",
@@ -4371,7 +5090,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "template.fromBuilding",
@@ -4404,7 +5124,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "export.tmx",
@@ -4437,7 +5158,8 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "export.binary",
@@ -4470,7 +5192,8 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "world.new",
@@ -4508,7 +5231,8 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "world.open",
@@ -4537,7 +5261,8 @@
       "type": "string"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "world.resize",
@@ -4591,7 +5316,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "cell.setMap",
@@ -4649,7 +5375,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "cell.info",
@@ -4691,7 +5418,8 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "lot.place",
@@ -4763,7 +5491,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "lot.move",
@@ -4836,7 +5565,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "lot.remove",
@@ -4895,7 +5625,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "road.add",
@@ -4971,7 +5702,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "road.edit",
@@ -5048,7 +5780,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "zone.add",
@@ -5133,7 +5866,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "zone.edit",
@@ -5218,7 +5952,8 @@
       "type": "boolean"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "bmp.paint",
@@ -5322,7 +6057,8 @@
       "type": "integer"
      }
     }
-   }
+   },
+   "implemented": []
   },
   {
    "name": "lots.generate",
@@ -5365,7 +6101,250 @@
       "type": "array"
      }
     }
-   }
+   },
+   "implemented": []
+  },
+  {
+   "name": "building.info",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "building.setTile",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "road.build",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "room.build",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "room.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "room.setTile",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "terrain.fromBmp",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tile.paint",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "tiles.categories",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "tiles.list",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
+   "name": "wall.rect",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "tilezed"
+   ]
   }
  ]
 }

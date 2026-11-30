@@ -7,7 +7,11 @@ import sys
 import time
 import uuid
 
+from . import calllog
 from .schema import EDITORS, PORTS
+
+BUSY = -32004
+RETRY_DELAYS = (0.5, 1.0, 2.0)  # espera crescente entre tentativas em busy
 
 
 class BridgeError(Exception):
@@ -81,10 +85,64 @@ def _raise_if_error(resp):
     return resp.get("result")
 
 
+def is_retryable(err):
+    """busy é transitório (janela aberta, arrasto) salvo quando o app diz retryable:false."""
+    if err.code != BUSY:
+        return False
+    return not (isinstance(err.data, dict) and err.data.get("retryable") is False)
+
+
+class _Base:
+    """Retry em busy, ms da última resposta e log de cada chamada."""
+    transport = "?"
+    retries = len(RETRY_DELAYS)
+    log = True
+
+    def _one(self, method, params):
+        raise NotImplementedError
+
+    def call(self, method, params=None):
+        return _raise_if_error(self.call_raw(method, params))
+
+    def call_raw(self, method, params=None):
+        """Resposta JSON-RPC inteira (result/error, ms, edited). Levanta BridgeError só em erro de transporte."""
+        params = params or {}
+        t0 = time.perf_counter()
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                resp = self._one(method, params)
+            except BridgeError as e:
+                self._log(method, params, None, e.to_dict(), t0, attempt)
+                raise
+            err = resp.get("error")
+            if err and attempt <= self.retries:
+                be = BridgeError(err.get("code", -32010), err.get("message", ""), err.get("data"))
+                if is_retryable(be):
+                    time.sleep(RETRY_DELAYS[min(attempt - 1, len(RETRY_DELAYS) - 1)])
+                    continue
+            break
+        self.last_response = resp
+        self.last_ms = resp.get("ms")
+        self.last_edited = resp.get("edited")
+        self.last_attempts = attempt
+        self._log(method, params, resp, err, t0, attempt)
+        return resp
+
+    def _log(self, method, params, resp, err, t0, attempts):
+        if self.log:
+            calllog.record(self.editor, self.transport, method, params, resp, err,
+                           int((time.perf_counter() - t0) * 1000), attempts)
+
+
 # ---------- TCP ----------
 
-class TcpClient:
-    def __init__(self, editor="tilezed", host="127.0.0.1", port=None, token=None, timeout=60.0):
+class TcpClient(_Base):
+    transport = "tcp"
+
+    def __init__(self, editor="tilezed", host="127.0.0.1", port=None, token=None, timeout=60.0,
+                 on_progress=None):
         self.editor = editor
         self.host, self.port = host, port or resolve_port(editor)
         self.token = token if token is not None else read_token()
@@ -93,6 +151,9 @@ class TcpClient:
         self._sock = None
         self._buf = b""
         self.events = []  # notificações 'event' recebidas
+        self.on_progress = on_progress  # função(evento) chamada a cada evento progress
+        self.last_response = self.last_ms = self.last_edited = None
+        self.last_attempts = 0
 
     def connect(self):
         if self._sock:
@@ -137,16 +198,20 @@ class TcpClient:
         while True:
             msg = self._readline()
             if "id" not in msg and msg.get("method") == "event":
-                self.events.append(msg.get("params", {}))
+                ev = msg.get("params", {})
+                if ev.get("type") == "progress" and self.on_progress:
+                    self.on_progress(ev)
+                    continue
+                self.events.append(ev)
                 continue
             if msg.get("id") == rid:
                 return msg
 
-    def call(self, method, params=None):
+    def _one(self, method, params):
         self.connect()
         rid = next(self._ids)
         self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
-        return _raise_if_error(self._recv_response(rid))
+        return self._recv_response(rid)
 
     def wait_event(self, timeout=None):
         """Bloqueia até chegar um evento (após events.subscribe)."""
@@ -168,11 +233,14 @@ class TcpClient:
 
 # ---------- Inbox ----------
 
-class InboxClient:
+class InboxClient(_Base):
     """Grava pedidos em <work>/pzed_inbox/<editor>/<id>.json e lê <work>/pzed_outbox/<editor>/<id>.json."""
+    transport = "inbox"
 
     def __init__(self, editor="tilezed", root=None, timeout=120.0, poll=0.2):
         self.editor = editor
+        self.last_response = self.last_ms = self.last_edited = None
+        self.last_attempts = 0
         self.root = root or work_dir()
         self.timeout, self.poll = timeout, poll
 
@@ -212,13 +280,13 @@ class InboxClient:
         raise BridgeError(-32004, f"sem resposta em {p} após {timeout or self.timeout}s "
                                   "(o app está aberto com a inbox ligada?)")
 
-    def call(self, method, params=None):
+    def _one(self, method, params):
         resp = self.wait(self.submit(method, params))
-        result = _raise_if_error(resp)
+        result = resp.get("result")
         png = os.path.join(self.outbox, f"{resp.get('id')}.png")
         if isinstance(result, dict) and os.path.exists(png) and "path" not in result:
             result["capturePath"] = png
-        return result
+        return resp
 
     def close(self):
         pass

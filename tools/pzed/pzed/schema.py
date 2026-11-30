@@ -37,10 +37,38 @@ class Schema:
     def get(self, editor, name):
         return self._by.get((editor, name))
 
-    def names(self, editor=None):
+    def names(self, editor=None, implemented_only=False):
         if editor:
-            return sorted(n for (e, n) in self._by if e == editor)
+            return sorted(n for (e, n) in self._by if e == editor
+                          and (not implemented_only or self.is_implemented(e, n)))
         return sorted({md["name"] for md in self.methods})
+
+    def is_implemented(self, editor, name):
+        """True se o app tem o método (campo 'implemented'; sem o campo = assume que sim)."""
+        md = self.get(editor, name)
+        if md is None:
+            return False
+        impl = md.get("implemented")
+        return True if impl is None else editor in impl
+
+    def tracks_implementation(self):
+        return any("implemented" in md for md in self.methods)
+
+    def suggest(self, name, editor=None, n=3):
+        """Nomes parecidos ("quis dizer") por distância de edição."""
+        pool = self.names(editor) if editor else self.names()
+        tail = name.rsplit(".", 1)[-1].lower()
+        limit = max(2, len(name) // 3)
+        scored = []
+        for c in pool:
+            d = edit_distance(name.lower(), c.lower())
+            if d > limit:
+                if c.rsplit(".", 1)[-1].lower() == tail or name.lower() in c.lower():
+                    d = limit
+                else:
+                    continue
+            scored.append((d, c))
+        return [c for _, c in sorted(scored)[:n]]
 
     def editors_for(self, name):
         return [e for e in EDITORS if (e, name) in self._by]
@@ -67,7 +95,8 @@ class Schema:
             others = self.editors_for(name)
             if others:
                 return [f"{name}: não existe no {editor} (existe em {', '.join(others)})"]
-            return [f"{name}: método desconhecido"]
+            hint = self.suggest(name)
+            return [f"{name}: método desconhecido" + (f" (quis dizer: {', '.join(hint)}?)" if hint else "")]
         errs = []
         check(params if params is not None else {}, md["params"], _path, errs)
         if name == "batch" and not errs:
@@ -78,6 +107,16 @@ class Schema:
                 errs += self.validate(editor, c["method"], c.get("params", {}),
                                       f"{_path}.commands[{i}]({c['method']})")
         return errs
+
+
+def edit_distance(a, b):
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
 
 
 _TYPES = {
@@ -128,6 +167,8 @@ def check(v, s, path, errs):
             if k in props:
                 check(x, props[k], f"{path}.{k}", errs)
             elif ap is False:
-                errs.append(f"{path}: campo desconhecido '{k}' (aceitos: {', '.join(props)})")
+                near = [p for p in props if edit_distance(k.lower(), p.lower()) <= max(1, len(k) // 3)]
+                errs.append(f"{path}: campo desconhecido '{k}'"
+                            + (f" (quis dizer '{near[0]}'?)" if near else f" (aceitos: {', '.join(props)})"))
             elif isinstance(ap, dict):
                 check(x, ap, f"{path}.{k}", errs)
