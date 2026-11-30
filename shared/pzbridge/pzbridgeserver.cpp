@@ -7,6 +7,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QEvent>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -18,11 +20,18 @@
 #include <QTcpSocket>
 #include <QTimer>
 #include <QUndoStack>
+#include <QVector>
 #include <QWidget>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
 
 namespace PzBridge {
 
 static const int MaxLineBytes = 64 * 1024 * 1024;
+static const qint64 BusyAfterMs = 5000;
+static const qint64 SessionMaxAgeMs = 10 * 60 * 1000;
 
 static QString L(const char *s) { return QString::fromLatin1(s); }
 
@@ -136,6 +145,267 @@ static QString pngBase64(const QImage &image)
     return QString::fromLatin1(bytes.toBase64());
 }
 
+static QJsonObject retryData(bool retryable, const char *reason = nullptr)
+{
+    QJsonObject o;
+    o.insert(L("retryable"), retryable);
+    if (reason)
+        o.insert(L("reason"), L(reason));
+    return o;
+}
+
+static int editDistance(const QString &a, const QString &b)
+{
+    const QString x = a.toLower(), y = b.toLower();
+    QVector<int> prev(y.size() + 1), cur(y.size() + 1);
+    for (int j = 0; j <= y.size(); ++j)
+        prev[j] = j;
+    for (int i = 1; i <= x.size(); ++i) {
+        cur[0] = i;
+        for (int j = 1; j <= y.size(); ++j) {
+            const int cost = x.at(i - 1) == y.at(j - 1) ? 0 : 1;
+            cur[j] = qMin(qMin(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + cost);
+        }
+        prev.swap(cur);
+    }
+    return prev[y.size()];
+}
+
+static QStringList closestNames(const QString &name, const QStringList &candidates, int max = 3)
+{
+    if (name.isEmpty())
+        return QStringList();
+    const QString tail = name.section(QLatin1Char('.'), -1).toLower();
+    const int limit = qMax(2, name.size() / 3);
+    QList<QPair<int, QString>> scored;
+    for (const QString &c : candidates) {
+        int d = editDistance(name, c);
+        if (d > limit) {
+            const QString cTail = c.section(QLatin1Char('.'), -1).toLower();
+            if (cTail == tail || c.contains(name, Qt::CaseInsensitive))
+                d = limit;
+            else
+                continue;
+        }
+        scored.append(qMakePair(d, c));
+    }
+    std::sort(scored.begin(), scored.end());
+    QStringList out;
+    for (const auto &p : scored) {
+        if (out.size() >= max)
+            break;
+        out << p.second;
+    }
+    return out;
+}
+
+static QString jsonTypeName(const QJsonValue &v)
+{
+    switch (v.type()) {
+    case QJsonValue::Null: return L("null");
+    case QJsonValue::Bool: return L("boolean");
+    case QJsonValue::Double:
+        return v.toDouble() == std::floor(v.toDouble()) ? L("integer") : L("number");
+    case QJsonValue::String: return L("string");
+    case QJsonValue::Array: return L("array");
+    case QJsonValue::Object: return L("object");
+    default: return L("undefined");
+    }
+}
+
+static bool typeMatches(const QString &type, const QJsonValue &v)
+{
+    if (type == QLatin1String("integer"))
+        return v.isDouble() && v.toDouble() == std::floor(v.toDouble());
+    if (type == QLatin1String("number"))
+        return v.isDouble();
+    if (type == QLatin1String("string"))
+        return v.isString();
+    if (type == QLatin1String("boolean"))
+        return v.isBool();
+    if (type == QLatin1String("array"))
+        return v.isArray();
+    if (type == QLatin1String("object"))
+        return v.isObject();
+    if (type == QLatin1String("null"))
+        return v.isNull();
+    return true;
+}
+
+static bool schemaAccepts(const QJsonObject &schema, const QJsonValue &v, QString *expected)
+{
+    const QJsonValue t = schema.value(L("type"));
+    QStringList types;
+    if (t.isString())
+        types << t.toString();
+    else if (t.isArray())
+        for (const QJsonValue &x : t.toArray())
+            types << x.toString();
+    if (types.isEmpty())
+        return true;
+    for (const QString &type : types)
+        if (typeMatches(type, v))
+            return true;
+    if (expected)
+        *expected = types.join(QLatin1Char('|'));
+    return false;
+}
+
+static bool intAt(const QJsonObject &o, const char *key, int *out)
+{
+    const QJsonValue v = o.value(L(key));
+    if (!v.isDouble())
+        return false;
+    *out = int(std::floor(v.toDouble()));
+    return true;
+}
+
+static QRect rectFromValue(const QJsonValue &v)
+{
+    if (v.isObject()) {
+        const QJsonObject o = v.toObject();
+        int x, y, w = 1, h = 1;
+        if (!intAt(o, "x", &x) || !intAt(o, "y", &y))
+            return QRect();
+        if (!intAt(o, "w", &w))
+            intAt(o, "width", &w);
+        if (!intAt(o, "h", &h))
+            intAt(o, "height", &h);
+        return QRect(x, y, qMax(1, w), qMax(1, h));
+    }
+    if (v.isArray()) {
+        const QJsonArray a = v.toArray();
+        if (a.size() < 2 || !a.at(0).isDouble() || !a.at(1).isDouble())
+            return QRect();
+        const int x = a.at(0).toInt(), y = a.at(1).toInt();
+        if (a.size() >= 4 && a.at(2).isDouble() && a.at(3).isDouble())
+            return QRect(x, y, qMax(1, a.at(2).toInt()), qMax(1, a.at(3).toInt()));
+        return QRect(x, y, 1, 1);
+    }
+    return QRect();
+}
+
+static QRect uniteList(const QJsonValue &v)
+{
+    QRect r;
+    if (!v.isArray())
+        return r;
+    for (const QJsonValue &e : v.toArray()) {
+        const QRect one = rectFromValue(e);
+        if (one.isValid())
+            r = r.isValid() ? r.united(one) : one;
+    }
+    return r;
+}
+
+static QRect inferEditRect(const QJsonObject &params, const QJsonValue &result)
+{
+    const QJsonObject res = result.toObject();
+    for (const char *key : {"changed", "bounds"}) {
+        const QRect r = rectFromValue(res.value(L(key)));
+        if (r.isValid())
+            return r;
+    }
+    int x1, y1, x2, y2;
+    if (intAt(params, "x1", &x1) && intAt(params, "y1", &y1) && intAt(params, "x2", &x2) && intAt(params, "y2", &y2))
+        return QRect(QPoint(qMin(x1, x2), qMin(y1, y2)), QPoint(qMax(x1, x2), qMax(y1, y2)));
+    int x, y;
+    if (intAt(params, "x", &x) && intAt(params, "y", &y)) {
+        int w = 0, h = 0;
+        if (!intAt(params, "w", &w))
+            intAt(res, "width", &w);
+        if (!intAt(params, "h", &h))
+            intAt(res, "height", &h);
+        const QJsonValue rows = params.value(L("rows"));
+        if (rows.isArray() && w <= 0 && h <= 0) {
+            h = rows.toArray().size();
+            for (const QJsonValue &row : rows.toArray())
+                w = qMax(w, row.isString() ? row.toString().size() : row.toArray().size());
+        }
+        return QRect(x, y, qMax(1, w), qMax(1, h));
+    }
+    for (const char *key : {"rect", "region"}) {
+        const QRect r = rectFromValue(params.value(L(key)));
+        if (r.isValid())
+            return r;
+    }
+    for (const char *key : {"rects", "points", "path", "cells", "polygon", "tiles"}) {
+        const QRect r = uniteList(params.value(L(key)));
+        if (r.isValid())
+            return r;
+    }
+    return QRect();
+}
+
+static int inferEditLevel(const QJsonObject &params)
+{
+    int level;
+    if (intAt(params, "level", &level))
+        return level;
+    const QString layer = params.value(L("layer")).toString();
+    const int underscore = layer.indexOf(QLatin1Char('_'));
+    if (underscore > 0) {
+        bool ok = false;
+        const int n = layer.left(underscore).toInt(&ok);
+        if (ok)
+            return n;
+    }
+    return 0;
+}
+
+static QJsonObject rectJson(const QRect &r)
+{
+    QJsonObject o;
+    o.insert(L("x"), r.x());
+    o.insert(L("y"), r.y());
+    o.insert(L("w"), r.width());
+    o.insert(L("h"), r.height());
+    return o;
+}
+
+// While a batch pumps events, user input only reaches the control area (the
+// API dock), so nothing typed or clicked on the map lands inside the batch.
+class InputGate : public QObject
+{
+public:
+    explicit InputGate(QWidget *allowed) : mAllowed(allowed) { qApp->installEventFilter(this); }
+    ~InputGate() override { qApp->removeEventFilter(this); }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        switch (event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::KeyPress:
+        case QEvent::KeyRelease:
+        case QEvent::Wheel:
+        case QEvent::ContextMenu:
+        case QEvent::Drop:
+        case QEvent::TabletPress: {
+            QWidget *w = qobject_cast<QWidget*>(object);
+            if (!w)
+                return false;
+            return !allowed(w);
+        }
+        case QEvent::Shortcut:
+        case QEvent::ShortcutOverride: {
+            QWidget *w = qobject_cast<QWidget*>(object);
+            return !(w && allowed(w));
+        }
+        default:
+            return false;
+        }
+    }
+
+private:
+    bool allowed(QWidget *w) const
+    {
+        return mAllowed && (w == mAllowed.data() || mAllowed->isAncestorOf(w));
+    }
+    QPointer<QWidget> mAllowed;
+};
+
 Server::Server(const QString &editor, quint16 defaultPort, QObject *parent)
     : QObject(parent)
     , mEditor(editor)
@@ -241,6 +511,21 @@ bool Server::start()
         qInfo().noquote() << "pzbridge: inbox" << mInboxRoot;
     }
 
+    if (qEnvironmentVariable("PZBRIDGE_NO_RESTORE") != QLatin1String("1")) {
+        QFile session(sessionFilePath(mEditor));
+        if (session.open(QIODevice::ReadOnly)) {
+            const QJsonObject o = QJsonDocument::fromJson(session.readAll()).object();
+            session.close();
+            QFile::remove(session.fileName());
+            const qint64 age = QDateTime::currentMSecsSinceEpoch()
+                    - qint64(o.value(L("savedAt")).toDouble());
+            if (age >= 0 && age < SessionMaxAgeMs && o.value(L("session")).isObject()) {
+                mPendingSession = o.value(L("session")).toObject();
+                QTimer::singleShot(1500, this, &Server::restoreSession);
+            }
+        }
+    }
+
     connect(qApp, &QCoreApplication::aboutToQuit, this, &Server::removeDiscoveryFile);
     QTimer *stackTimer = new QTimer(this);
     stackTimer->setInterval(500);
@@ -288,6 +573,410 @@ void Server::setPaused(bool paused)
         QTimer::singleShot(0, this, &Server::processQueue);
 }
 
+void Server::setStepMode(bool enabled)
+{
+    if (mStepMode == enabled)
+        return;
+    mStepMode = enabled;
+    emit stepModeChanged(enabled);
+    QJsonObject o;
+    o.insert(L("enabled"), enabled);
+    emitEvent(QStringLiteral("step.mode"), o);
+}
+
+void Server::approveStep()
+{
+    if (mWaitingStep)
+        mStepApproved = true;
+}
+
+int Server::cancelAll()
+{
+    const bool running = mDepth > 0 || mWaitingStep;
+    if (running)
+        mCancelRequested = true;
+    const QList<Pending> queue = mQueue;
+    mQueue.clear();
+    for (const Pending &p : queue)
+        respondError(p, Cancelled, QStringLiteral("Cancelled in the editor before it ran"), retryData(false, "cancelled"));
+    QJsonObject o;
+    o.insert(L("dropped"), queue.size());
+    o.insert(L("running"), running);
+    emitEvent(QStringLiteral("queue.cancelled"), o);
+    emit cancelled();
+    return queue.size();
+}
+
+void Server::respondError(const Pending &pending, int code, const QString &message, const QJsonValue &data)
+{
+    const QJsonObject o = pending.message.toObject();
+    if (!pending.inboxFile.isEmpty()) {
+        const QJsonValue id = o.contains(L("id")) ? o.value(L("id"))
+                                                 : QJsonValue(QFileInfo(pending.inboxFile).completeBaseName());
+        QJsonObject response = errorObject(id, code, message, data);
+        response.insert(L("ms"), 0);
+        finishInboxRequest(pending.inboxFile, response);
+        return;
+    }
+    if (!pending.socket || !o.contains(L("id")))
+        return;
+    QJsonObject response = errorObject(o.value(L("id")), code, message, data);
+    response.insert(L("ms"), 0);
+    send(pending.socket, response);
+}
+
+bool Server::isImmediate(const QString &method) const
+{
+    return method == QLatin1String("app.ping") || method == QLatin1String("view.stepMode")
+            || method.startsWith(QLatin1String("queue."));
+}
+
+void Server::pumpEvents()
+{
+    InputGate gate(mControlArea);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+}
+
+void Server::throwIfCancelled(int done, int total)
+{
+    if (!mCancelRequested)
+        return;
+    QJsonObject data = retryData(false, "cancelled");
+    data.insert(L("done"), done);
+    data.insert(L("total"), total);
+    throw Error(Cancelled, QStringLiteral("Cancelled in the editor after %1 of %2 commands (nothing was kept)")
+                .arg(done).arg(total), data);
+}
+
+void Server::waitWhilePaused()
+{
+    if (!mPaused || mCancelRequested)
+        return;
+    emitEvent(QStringLiteral("queue.waiting"), QJsonObject());
+    QTimer heartbeat;
+    heartbeat.start(100);
+    InputGate gate(mControlArea);
+    while (mPaused && !mCancelRequested)
+        QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents);
+}
+
+void Server::waitForStep(const QString &method, const QString &label)
+{
+    if (!mStepMode)
+        return;
+    mWaitingStep = true;
+    mStepApproved = false;
+    mWaitingText = label.isEmpty() ? method : label;
+    emit stepWaiting(method, mWaitingText);
+    QJsonObject ev;
+    ev.insert(L("method"), method);
+    ev.insert(L("label"), mWaitingText);
+    emitEvent(QStringLiteral("step.waiting"), ev);
+    {
+        QTimer heartbeat;
+        heartbeat.start(100);
+        std::unique_ptr<InputGate> gate(mDepth > 0 ? new InputGate(mControlArea) : nullptr);
+        while (mStepMode && !mStepApproved && !mCancelRequested)
+            QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents);
+    }
+    mWaitingStep = false;
+    mStepApproved = false;
+    mWaitingText.clear();
+    emit stepWaiting(QString(), QString());
+    if (mCancelRequested)
+        throw Error(Cancelled, QStringLiteral("Cancelled in the editor before %1 ran").arg(method),
+                    retryData(false, "cancelled"));
+}
+
+void Server::emitProgress(int done, int total)
+{
+    emit progress(done, total);
+    QJsonObject params;
+    params.insert(L("type"), L("progress"));
+    params.insert(L("id"), mCurrentId);
+    params.insert(L("done"), done);
+    params.insert(L("total"), total);
+    QJsonObject message;
+    message.insert(L("jsonrpc"), L("2.0"));
+    message.insert(L("method"), L("event"));
+    message.insert(L("params"), params);
+    for (auto it = mClients.begin(); it != mClients.end(); ++it) {
+        Client &c = it.value();
+        if (!c.authenticated || !c.socket)
+            continue;
+        const bool subscribed = c.subscribed && (c.eventTypes.isEmpty() || c.eventTypes.contains(L("progress")));
+        const bool requester = mCurrentWantsProgress && c.socket == mCurrentSocket;
+        if (!subscribed && !requester)
+            continue;
+        send(c.socket, message);
+        c.socket->flush();
+    }
+}
+
+void Server::noteEdited(const QRect &rect, int level)
+{
+    if (!rect.isValid())
+        return;
+    if (mDepth > 0) {
+        mEditRect = mEditRect.isValid() ? mEditRect.united(rect) : rect;
+        mEditLevel = level;
+        return;
+    }
+    mEditRect = rect;
+    mEditLevel = level;
+    finishEdits(QString());
+}
+
+void Server::recordEdit(const QString &method, const QJsonObject &params,
+                        const QJsonValue &result, const Context &ctx)
+{
+    Q_UNUSED(method)
+    QRect r = ctx.changed;
+    int level = ctx.changedLevel;
+    if (!r.isValid()) {
+        r = inferEditRect(params, result);
+        level = inferEditLevel(params);
+    }
+    if (!r.isValid())
+        return;
+    mEditRect = mEditRect.isValid() ? mEditRect.united(r) : r;
+    mEditLevel = level;
+}
+
+void Server::finishEdits(const QString &method)
+{
+    if (!mEditRect.isValid())
+        return;
+    mLastEdited = mEditRect;
+    mLastEditedLevel = mEditLevel;
+    mEditRect = QRect();
+    QJsonObject r = rectJson(mLastEdited);
+    r.insert(L("level"), mLastEditedLevel);
+    mResponseEdited = r;
+    emit edited(mLastEdited, mLastEditedLevel);
+    QJsonObject ev;
+    ev.insert(L("rect"), rectJson(mLastEdited));
+    ev.insert(L("level"), mLastEditedLevel);
+    if (!method.isEmpty())
+        ev.insert(L("method"), method);
+    emitEvent(QStringLiteral("edited"), ev);
+}
+
+QStringList Server::suggestMethods(const QString &name) const
+{
+    QStringList all = mMethodOrder;
+    all << L("auth") << L("events.subscribe");
+    return closestNames(name, all);
+}
+
+QJsonArray Server::validateParams(const QString &methodName, const QJsonObject &params,
+                                  QJsonArray *warnings) const
+{
+    QJsonArray problems;
+    auto it = mMethods.constFind(methodName);
+    if (it == mMethods.constEnd()) {
+        const QStringList s = suggestMethods(methodName);
+        QJsonObject p;
+        p.insert(L("code"), int(MethodNotFound));
+        p.insert(L("message"), s.isEmpty()
+                 ? QStringLiteral("Unknown method '%1'").arg(methodName)
+                 : QStringLiteral("Unknown method '%1' (did you mean '%2'?)").arg(methodName, s.first()));
+        p.insert(L("didYouMean"), QJsonArray::fromStringList(s));
+        problems.append(p);
+        return problems;
+    }
+    const QJsonObject schema = it.value().params;
+    const QJsonObject props = schema.value(L("properties")).toObject();
+    for (const QJsonValue &r : schema.value(L("required")).toArray()) {
+        const QString key = r.toString();
+        if (params.contains(key))
+            continue;
+        QJsonObject p;
+        p.insert(L("code"), int(InvalidParams));
+        p.insert(L("param"), key);
+        p.insert(L("message"), QStringLiteral("%1: missing required parameter '%2'").arg(methodName, key));
+        problems.append(p);
+    }
+    static const QStringList common = {L("dryRun"), L("label"), L("capture"), L("doc"), L("editor"),
+                                       L("progress"), L("progressEvery")};
+    for (auto p = params.begin(); p != params.end(); ++p) {
+        const QString key = p.key();
+        if (!props.contains(key)) {
+            if (common.contains(key) || !warnings)
+                continue;
+            const QStringList s = closestNames(key, props.keys());
+            QJsonObject w;
+            w.insert(L("param"), key);
+            w.insert(L("message"), s.isEmpty()
+                     ? QStringLiteral("%1: unknown parameter '%2' (ignored)").arg(methodName, key)
+                     : QStringLiteral("%1: unknown parameter '%2' (did you mean '%3'?)").arg(methodName, key, s.first()));
+            w.insert(L("didYouMean"), QJsonArray::fromStringList(s));
+            warnings->append(w);
+            continue;
+        }
+        const QJsonObject propSchema = props.value(key).toObject();
+        QString expected;
+        if (!schemaAccepts(propSchema, p.value(), &expected)) {
+            QJsonObject e;
+            e.insert(L("code"), int(InvalidParams));
+            e.insert(L("param"), key);
+            e.insert(L("expected"), expected);
+            e.insert(L("got"), jsonTypeName(p.value()));
+            e.insert(L("message"), QStringLiteral("%1: parameter '%2' must be %3, got %4")
+                     .arg(methodName, key, expected, jsonTypeName(p.value())));
+            problems.append(e);
+            continue;
+        }
+        const QJsonObject items = propSchema.value(L("items")).toObject();
+        if (p.value().isArray() && !items.isEmpty()) {
+            const QJsonArray a = p.value().toArray();
+            for (int i = 0; i < a.size(); ++i) {
+                if (schemaAccepts(items, a.at(i), &expected))
+                    continue;
+                QJsonObject e;
+                e.insert(L("code"), int(InvalidParams));
+                e.insert(L("param"), QStringLiteral("%1[%2]").arg(key).arg(i));
+                e.insert(L("expected"), expected);
+                e.insert(L("got"), jsonTypeName(a.at(i)));
+                e.insert(L("message"), QStringLiteral("%1: %2[%3] must be %4, got %5")
+                         .arg(methodName, key).arg(i).arg(expected, jsonTypeName(a.at(i))));
+                problems.append(e);
+                break;
+            }
+        }
+    }
+    return problems;
+}
+
+QString Server::sessionFilePath(const QString &editor)
+{
+    return QDir(configDirectory()).absoluteFilePath(editor + QStringLiteral(".session.json"));
+}
+
+QJsonObject Server::defaultSessionSave()
+{
+    QJsonObject views;
+    if (hasMethod(L("view.get"))) {
+        try {
+            const QJsonObject v = call(L("view.get"), QJsonObject()).toObject();
+            for (const QJsonValue &d : v.value(L("docs")).toArray())
+                views.insert(d.toObject().value(L("path")).toString(), d);
+        } catch (const Error &) {
+        }
+    }
+    QJsonArray docs;
+    if (hasMethod(L("doc.list"))) {
+        const QJsonObject list = call(L("doc.list"), QJsonObject()).toObject();
+        for (const QJsonValue &v : list.value(L("docs")).toArray()) {
+            const QJsonObject o = v.toObject();
+            const QString path = o.value(L("path")).toString();
+            if (path.isEmpty())
+                continue;
+            QJsonObject entry;
+            entry.insert(L("path"), path);
+            entry.insert(L("active"), o.value(L("active")).toBool(false));
+            if (views.contains(path))
+                entry.insert(L("view"), views.value(path));
+            docs.append(entry);
+        }
+    }
+    QJsonObject session;
+    session.insert(L("docs"), docs);
+    return session;
+}
+
+void Server::defaultSessionRestore(const QJsonObject &session)
+{
+    QString active;
+    for (const QJsonValue &v : session.value(L("docs")).toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString path = o.value(L("path")).toString();
+        if (path.isEmpty() || !QFileInfo::exists(path) || !hasMethod(L("doc.open")))
+            continue;
+        try {
+            QJsonObject open;
+            open.insert(L("path"), path);
+            call(L("doc.open"), open);
+            const QJsonObject view = o.value(L("view")).toObject();
+            if (view.contains(L("x")) && view.contains(L("y")) && hasMethod(L("view.center"))) {
+                QJsonObject center;
+                center.insert(L("x"), view.value(L("x")));
+                center.insert(L("y"), view.value(L("y")));
+                if (view.contains(L("level")))
+                    center.insert(L("level"), view.value(L("level")));
+                call(L("view.center"), center);
+            }
+            if (view.value(L("scale")).toDouble(0) > 0 && hasMethod(L("view.zoom"))) {
+                QJsonObject zoom;
+                zoom.insert(L("scale"), view.value(L("scale")));
+                call(L("view.zoom"), zoom);
+            }
+        } catch (const Error &e) {
+            qWarning().noquote() << "pzbridge: could not reopen" << path << e.message;
+        }
+        if (o.value(L("active")).toBool(false))
+            active = path;
+    }
+    if (!active.isEmpty() && hasMethod(L("doc.activate"))) {
+        try {
+            QJsonObject a;
+            a.insert(L("path"), active);
+            call(L("doc.activate"), a);
+        } catch (const Error &) {
+        }
+    }
+}
+
+bool Server::saveSession()
+{
+    QJsonObject session;
+    try {
+        session = mSessionSave ? mSessionSave() : defaultSessionSave();
+    } catch (const Error &e) {
+        qWarning().noquote() << "pzbridge: could not save the session:" << e.message;
+        return false;
+    }
+    QJsonObject o;
+    o.insert(L("savedAt"), double(QDateTime::currentMSecsSinceEpoch()));
+    o.insert(L("editor"), mEditor);
+    o.insert(L("session"), session);
+    QDir().mkpath(configDirectory());
+    QSaveFile file(sessionFilePath(mEditor));
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+    file.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
+void Server::restoreSession()
+{
+    if (mPendingSession.isEmpty())
+        return;
+    if (mProcessing || mDepth > 0 || QApplication::activeModalWidget()) {
+        QTimer::singleShot(500, this, &Server::restoreSession);
+        return;
+    }
+    const QJsonObject session = mPendingSession;
+    mPendingSession = QJsonObject();
+    mProcessing = true;
+    try {
+        if (mSessionRestore)
+            mSessionRestore(session);
+        else
+            defaultSessionRestore(session);
+    } catch (const Error &e) {
+        qWarning().noquote() << "pzbridge: session restore failed:" << e.message;
+    } catch (const std::exception &e) {
+        qWarning().noquote() << "pzbridge: session restore failed:" << e.what();
+    }
+    mProcessing = false;
+    QJsonObject ev;
+    ev.insert(L("docs"), session.value(L("docs")).toArray().size());
+    emitEvent(QStringLiteral("session.restored"), ev);
+    if (!mQueue.isEmpty())
+        QTimer::singleShot(0, this, &Server::processQueue);
+}
+
 QUndoStack *Server::undoStack() const
 {
     return mUndoStackProvider ? mUndoStackProvider() : nullptr;
@@ -317,6 +1006,8 @@ void Server::emitEvent(const QString &type, const QJsonObject &data)
         if (!c.eventTypes.isEmpty() && !c.eventTypes.contains(type))
             continue;
         send(c.socket, message);
+        if (mDepth > 0)
+            c.socket->flush();
     }
 }
 
@@ -382,6 +1073,17 @@ void Server::onReadyRead(QTcpSocket *socket)
             send(socket, errorObject(QJsonValue(), ParseError, parseError.errorString()));
             continue;
         }
+        if (it->authenticated && doc.isObject()
+                && isImmediate(doc.object().value(L("method")).toString())) {
+            Client local = it.value();
+            const QJsonObject response = handleMessage(doc.object(), &local);
+            if (!response.isEmpty())
+                send(socket, response);
+            it = mClients.find(socket);
+            if (it == mClients.end())
+                return;
+            continue;
+        }
         Pending p;
         p.socket = socket;
         p.message = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
@@ -392,22 +1094,63 @@ void Server::onReadyRead(QTcpSocket *socket)
 void Server::enqueue(const Pending &pending)
 {
     mQueue.append(pending);
+    mQueue.last().queuedAt = QDateTime::currentMSecsSinceEpoch();
     QTimer::singleShot(0, this, &Server::processQueue);
 }
 
 void Server::processQueue()
 {
     // Requests run one at a time. A nested event loop (a dialog, a progress
-    // window) only queues new requests, it never runs them re-entrantly.
+    // window, a batch pumping events) only queues new requests, it never runs
+    // them re-entrantly.
     if (mProcessing)
         return;
     mProcessing = true;
     while (!mQueue.isEmpty()) {
-        if (QApplication::activeModalWidget() || QWidget::mouseGrabber()) {
-            QTimer::singleShot(200, this, &Server::processQueue);
+        if (mPaused)
+            break;
+        QWidget *modal = QApplication::activeModalWidget();
+        if (modal || QWidget::mouseGrabber()) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            for (int i = 0; i < mQueue.size();) {
+                if (now - mQueue.at(i).queuedAt < BusyAfterMs) {
+                    ++i;
+                    continue;
+                }
+                const Pending stale = mQueue.takeAt(i);
+                QJsonObject data = retryData(true, modal ? "dialog" : "mouse");
+                if (modal)
+                    data.insert(L("dialog"), modal->windowTitle());
+                respondError(stale, Busy, modal
+                             ? QStringLiteral("The editor has a dialog open (%1); try again").arg(modal->windowTitle())
+                             : QStringLiteral("The editor is busy with a mouse drag; try again"), data);
+            }
+            if (!mQueue.isEmpty())
+                QTimer::singleShot(200, this, &Server::processQueue);
             break;
         }
         const Pending p = mQueue.takeFirst();
+        const QJsonObject message = p.message.toObject();
+        const QJsonObject params = message.value(L("params")).toObject();
+        const QString methodName = p.message.isArray() ? L("batch") : message.value(L("method")).toString();
+        mCancelRequested = false;
+
+        auto mit = mMethods.constFind(methodName);
+        if (mStepMode && mit != mMethods.constEnd() && mit->mutates
+                && methodName != QLatin1String("batch") && !params.value(L("dryRun")).toBool(false)) {
+            try {
+                waitForStep(methodName, params.value(L("label")).toString());
+            } catch (const Error &e) {
+                respondError(p, e.code, e.message, e.data);
+                mCancelRequested = false;
+                continue;
+            }
+        }
+
+        mCurrentSocket = p.socket;
+        mCurrentId = p.inboxFile.isEmpty() ? message.value(L("id"))
+                                           : QJsonValue(QFileInfo(p.inboxFile).completeBaseName());
+        mCurrentWantsProgress = params.value(L("progress")).toBool(false);
         if (!p.inboxFile.isEmpty()) {
             Client inboxClient;
             inboxClient.authenticated = true;
@@ -420,49 +1163,64 @@ void Server::processQueue()
                 QJsonArray commands;
                 for (const QJsonValue &v : p.message.toArray())
                     commands.append(v);
-                QJsonObject params;
-                params.insert(L("commands"), commands);
-                batch.insert(L("params"), params);
+                QJsonObject batchParams;
+                batchParams.insert(L("commands"), commands);
+                batch.insert(L("params"), batchParams);
                 response = handleMessage(batch, &inboxClient);
             } else {
                 response = handleMessage(p.message, &inboxClient);
             }
             finishInboxRequest(p.inboxFile, response);
-            continue;
+        } else if (p.socket && mClients.contains(p.socket.data())) {
+            // A copy: nested event processing may add clients and rehash the table.
+            Client local = mClients.value(p.socket.data());
+            const QJsonObject response = handleMessage(p.message, &local);
+            auto it = mClients.find(p.socket.data());
+            if (it != mClients.end()) {
+                it->authenticated = local.authenticated;
+                it->subscribed = local.subscribed;
+                it->eventTypes = local.eventTypes;
+            }
+            if (!response.isEmpty() && p.socket)
+                send(p.socket, response);
         }
-        if (!p.socket)
-            continue;
-        auto it = mClients.find(p.socket.data());
-        if (it == mClients.end())
-            continue;
-        const QJsonObject response = handleMessage(p.message, &it.value());
-        if (!response.isEmpty() && p.socket)
-            send(p.socket, response);
+        mCurrentSocket = nullptr;
+        mCurrentId = QJsonValue();
+        mCurrentWantsProgress = false;
+        mCancelRequested = false;
     }
     mProcessing = false;
 }
 
 QJsonObject Server::handleMessage(const QJsonValue &message, Client *client)
 {
+    QElapsedTimer timer;
+    timer.start();
+    auto timed = [&timer](QJsonObject response) {
+        if (!response.isEmpty())
+            response.insert(L("ms"), int(timer.elapsed()));
+        return response;
+    };
     if (!message.isObject())
-        return errorObject(QJsonValue(), InvalidRequest, QStringLiteral("Expected a JSON-RPC object"));
+        return timed(errorObject(QJsonValue(), InvalidRequest, QStringLiteral("Expected a JSON-RPC object")));
     const QJsonObject o = message.toObject();
     const QJsonValue id = o.value(L("id"));
     const QString method = o.value(L("method")).toString();
     const QJsonObject params = o.value(L("params")).toObject();
     if (method.isEmpty())
-        return errorObject(id, InvalidRequest, QStringLiteral("Missing method"));
+        return timed(errorObject(id, InvalidRequest, QStringLiteral("Missing method")));
 
     if (method == QLatin1String("auth")) {
         if (params.value(L("token")).toString() != mToken || mToken.isEmpty())
-            return errorObject(id, Unauthorized, QStringLiteral("Invalid token"));
+            return timed(errorObject(id, Unauthorized, QStringLiteral("Invalid token")));
         client->authenticated = true;
         QJsonObject r;
         r.insert(L("ok"), true);
-        return resultObject(id, r);
+        r.insert(L("protocol"), L(ProtocolVersion));
+        return timed(resultObject(id, r));
     }
     if (!client->authenticated)
-        return errorObject(id, Unauthorized, QStringLiteral("Send auth first"));
+        return timed(errorObject(id, Unauthorized, QStringLiteral("Send auth first")));
 
     if (method == QLatin1String("events.subscribe")) {
         client->subscribed = true;
@@ -471,25 +1229,31 @@ QJsonObject Server::handleMessage(const QJsonValue &message, Client *client)
             client->eventTypes.insert(v.toString());
         QJsonObject r;
         r.insert(L("ok"), true);
-        return resultObject(id, r);
+        return timed(resultObject(id, r));
     }
 
-    QElapsedTimer timer;
-    timer.start();
+    const bool quiet = isImmediate(method);
     const QString label = params.value(L("label")).toString(QStringLiteral("API: ") + method);
-    emit commandStarted(method, label);
+    if (!quiet)
+        emit commandStarted(method, label);
     try {
         const QJsonValue result = dispatch(method, params, true);
-        emit commandFinished(method, true, QString(), int(timer.elapsed()));
+        if (!quiet)
+            emit commandFinished(method, true, QString(), int(timer.elapsed()));
         if (id.isUndefined())
             return QJsonObject();
-        return resultObject(id, result);
+        QJsonObject response = resultObject(id, result);
+        if (!quiet && !mResponseEdited.isEmpty())
+            response.insert(L("edited"), mResponseEdited);
+        return timed(response);
     } catch (const Error &e) {
-        emit commandFinished(method, false, e.message, int(timer.elapsed()));
-        return errorObject(id, e.code, e.message, e.data);
+        if (!quiet)
+            emit commandFinished(method, false, e.message, int(timer.elapsed()));
+        return timed(errorObject(id, e.code, e.message, e.data));
     } catch (const std::exception &e) {
-        emit commandFinished(method, false, QString::fromUtf8(e.what()), int(timer.elapsed()));
-        return errorObject(id, InternalError, QString::fromUtf8(e.what()));
+        if (!quiet)
+            emit commandFinished(method, false, QString::fromUtf8(e.what()), int(timer.elapsed()));
+        return timed(errorObject(id, InternalError, QString::fromUtf8(e.what())));
     }
 }
 
@@ -501,16 +1265,39 @@ QJsonValue Server::call(const QString &method, const QJsonObject &params)
 QJsonValue Server::dispatch(const QString &methodName, const QJsonObject &params, bool topLevel)
 {
     auto it = mMethods.constFind(methodName);
-    if (it == mMethods.constEnd())
-        throw Error(MethodNotFound, QStringLiteral("Unknown method '%1'").arg(methodName));
-    const Method &method = it.value();
-    if (method.mutates && mPaused)
-        throw Error(Paused, QStringLiteral("Paused by the user in the editor"));
+    if (it == mMethods.constEnd()) {
+        const QStringList suggestions = suggestMethods(methodName);
+        QJsonObject data;
+        data.insert(L("didYouMean"), QJsonArray::fromStringList(suggestions));
+        throw Error(MethodNotFound, suggestions.isEmpty()
+                    ? QStringLiteral("Unknown method '%1'").arg(methodName)
+                    : QStringLiteral("Unknown method '%1' (did you mean '%2'?)").arg(methodName, suggestions.first()),
+                    data);
+    }
+    const Method method = it.value();
 
     Context ctx;
     ctx.method = methodName;
     ctx.dryRun = params.value(L("dryRun")).toBool(false);
     ctx.label = params.value(L("label")).toString(QStringLiteral("API: ") + methodName);
+
+    if (topLevel && ctx.dryRun && methodName != QLatin1String("batch")) {
+        QJsonArray warnings;
+        const QJsonArray problems = validateParams(methodName, params, &warnings);
+        if (!problems.isEmpty()) {
+            QJsonObject data;
+            data.insert(L("problems"), problems);
+            if (!warnings.isEmpty())
+                data.insert(L("warnings"), warnings);
+            throw Error(InvalidParams, problems.first().toObject().value(L("message")).toString(), data);
+        }
+    }
+
+    const bool outermost = mDepth == 0;
+    if (outermost) {
+        mEditRect = QRect();
+        mResponseEdited = QJsonObject();
+    }
 
     QUndoStack *stack = method.mutates ? undoStack() : nullptr;
     const bool openMacro = method.mutates && !ctx.dryRun && stack && topLevel
@@ -533,8 +1320,12 @@ QJsonValue Server::dispatch(const QString &methodName, const QJsonObject &params
             }
         }
         --mDepth;
+        if (outermost)
+            mEditRect = QRect();
         throw;
     }
+    if (method.mutates && !ctx.dryRun)
+        recordEdit(methodName, params, result, ctx);
     if (openMacro) {
         stack->endMacro();
         // An empty macro still leaves an entry; drop it when nothing changed.
@@ -545,9 +1336,12 @@ QJsonValue Server::dispatch(const QString &methodName, const QJsonObject &params
             dropRedoEntries(stack);
             if (wasClean)
                 stack->setClean();
+            mEditRect = QRect();
         }
     }
     --mDepth;
+    if (outermost)
+        finishEdits(methodName);
 
     const QJsonValue capture = params.value(L("capture"));
     if (topLevel && (capture.toBool(false) || capture.isObject())) {
@@ -563,6 +1357,136 @@ QJsonValue Server::dispatch(const QString &methodName, const QJsonObject &params
         result = r;
     }
     return result;
+}
+
+QJsonValue Server::runBatch(const QJsonObject &p, Context &ctx)
+{
+    const QJsonArray list = p.value(L("commands")).toArray();
+    const bool stopOnError = boolParam(p, "stopOnError", true);
+    const int delayMs = qBound(0, intParam(p, "delayMs", 0), 5000);
+    const int every = qMax(1, intParam(p, "progressEvery", 50));
+    const int total = list.size();
+    QJsonArray results, problems, warnings;
+    int failedAt = -1;
+    QElapsedTimer clock;
+    clock.start();
+    qint64 lastPump = 0, lastProgress = 0;
+    bool progressSent = false;
+    auto addProblem = [&](int index, const QString &method, QJsonObject problem) {
+        problem.insert(L("index"), index);
+        problem.insert(L("method"), method);
+        problems.append(problem);
+    };
+    for (int i = 0; i < total; ++i) {
+        if (clock.elapsed() - lastPump >= 250) {
+            pumpEvents();
+            lastPump = clock.elapsed();
+        }
+        throwIfCancelled(i, total);
+        waitWhilePaused();
+        throwIfCancelled(i, total);
+
+        const QJsonObject cmd = list.at(i).toObject();
+        const QString method = cmd.value(L("method")).toString();
+        QJsonObject params = cmd.value(L("params")).toObject();
+        if (method == QLatin1String("batch") || method.startsWith(QLatin1String("undo."))) {
+            if (!ctx.dryRun)
+                throw Error(InvalidParams, QStringLiteral("'%1' is not allowed inside batch").arg(method));
+            QJsonObject err;
+            err.insert(L("code"), int(InvalidParams));
+            err.insert(L("message"), QStringLiteral("'%1' is not allowed inside batch").arg(method));
+            addProblem(i, method, err);
+            QJsonObject r;
+            r.insert(L("error"), err);
+            results.append(r);
+            continue;
+        }
+        if (ctx.dryRun) {
+            QJsonArray itemWarnings;
+            const QJsonArray itemProblems = validateParams(method, params, &itemWarnings);
+            for (const QJsonValue &w : itemWarnings) {
+                QJsonObject o = w.toObject();
+                o.insert(L("index"), i);
+                o.insert(L("method"), method);
+                warnings.append(o);
+            }
+            if (!itemProblems.isEmpty()) {
+                for (const QJsonValue &v : itemProblems)
+                    addProblem(i, method, v.toObject());
+                QJsonObject r;
+                r.insert(L("error"), itemProblems.first());
+                results.append(r);
+                continue;
+            }
+            params.insert(L("dryRun"), true);
+        } else if (mStepMode) {
+            waitForStep(method, QStringLiteral("%1 (%2/%3)").arg(method).arg(i + 1).arg(total));
+        }
+        try {
+            results.append(dispatch(method, params, false));
+        } catch (const Error &e) {
+            if (e.code == Cancelled)
+                throw;
+            QJsonObject err;
+            err.insert(L("code"), e.code);
+            err.insert(L("message"), e.message);
+            if (ctx.dryRun) {
+                QJsonObject problem = err;
+                if (!e.data.isUndefined() && !e.data.isNull())
+                    problem.insert(L("data"), e.data);
+                addProblem(i, method, problem);
+                QJsonObject r;
+                r.insert(L("error"), err);
+                results.append(r);
+                continue;
+            }
+            if (stopOnError) {
+                QJsonObject data;
+                data.insert(L("failedAt"), i);
+                data.insert(L("error"), err);
+                data.insert(L("results"), results);
+                if (!e.data.isUndefined() && !e.data.isNull())
+                    data.insert(L("errorData"), e.data);
+                throw Error(e.code, QStringLiteral("Command %1 (%2) failed: %3").arg(i).arg(method, e.message), data);
+            }
+            QJsonObject r;
+            r.insert(L("error"), err);
+            results.append(r);
+            if (failedAt < 0)
+                failedAt = i;
+        }
+        const int done = i + 1;
+        if (done < total && (done % every == 0 || clock.elapsed() - lastProgress >= 250)) {
+            emitProgress(done, total);
+            lastProgress = clock.elapsed();
+            progressSent = true;
+        }
+        if (delayMs > 0 && !ctx.dryRun && done < total) {
+            QElapsedTimer t;
+            t.start();
+            while (t.elapsed() < delayMs) {
+                pumpEvents();
+                throwIfCancelled(done, total);
+                waitWhilePaused();
+            }
+            lastPump = clock.elapsed();
+        }
+    }
+    if (progressSent)
+        emitProgress(total, total);
+    QJsonObject r;
+    r.insert(L("results"), results);
+    if (failedAt >= 0)
+        r.insert(L("failedAt"), failedAt);
+    if (ctx.dryRun) {
+        r.insert(L("dryRun"), true);
+        r.insert(L("ok"), problems.isEmpty());
+        r.insert(L("count"), total);
+        r.insert(L("problems"), problems);
+        if (!warnings.isEmpty())
+            r.insert(L("warnings"), warnings);
+    }
+    return r;
 }
 
 void Server::send(QTcpSocket *socket, const QJsonObject &message)
@@ -616,7 +1540,7 @@ QJsonValue Server::actionTrigger(const QJsonObject &params)
             || name.contains(QLatin1String("Redo"), Qt::CaseInsensitive))
         throw Error(InvalidParams, QStringLiteral("Use undo.undo / undo.redo instead of '%1'").arg(name));
     if (!action->isEnabled())
-        throw Error(Busy, QStringLiteral("Action '%1' is disabled now").arg(name));
+        throw Error(Busy, QStringLiteral("Action '%1' is disabled now").arg(name), retryData(false));
 
     // Actions must never leave a dialog waiting for a click. If one opens,
     // it is closed at once and the call reports it.
@@ -641,7 +1565,7 @@ QJsonValue Server::actionTrigger(const QJsonObject &params)
 
     if (dialogClosed)
         throw Error(Busy, QStringLiteral("Action '%1' opened a dialog (%2), which was closed. Use a typed method instead.")
-                    .arg(name, dialogTitle));
+                    .arg(name, dialogTitle), retryData(false, "dialog"));
     QJsonObject r;
     r.insert(L("ok"), true);
     r.insert(L("checked"), action->isChecked());
@@ -758,6 +1682,73 @@ void Server::registerCoreMethods()
         r.insert(L("protocol"), L(ProtocolVersion));
         r.insert(L("port"), int(mPort));
         r.insert(L("paused"), mPaused);
+        r.insert(L("stepMode"), mStepMode);
+        r.insert(L("queued"), mQueue.size());
+        if (mLastEdited.isValid()) {
+            QJsonObject e = rectJson(mLastEdited);
+            e.insert(L("level"), mLastEditedLevel);
+            r.insert(L("lastEdited"), e);
+        }
+        return r;
+    });
+
+    auto queueStatus = [this]() {
+        QJsonObject r;
+        r.insert(L("paused"), mPaused);
+        r.insert(L("stepMode"), mStepMode);
+        r.insert(L("waitingStep"), mWaitingStep);
+        if (mWaitingStep)
+            r.insert(L("waiting"), mWaitingText);
+        r.insert(L("queued"), mQueue.size());
+        r.insert(L("executing"), mProcessing);
+        return r;
+    };
+    addMethod(QStringLiteral("queue.status"), QStringLiteral("Queue state: paused, step mode, command waiting for Apply, queued requests."),
+              false, QJsonObject(),
+              [queueStatus](const QJsonObject &, Context &) -> QJsonValue { return queueStatus(); });
+    addMethod(QStringLiteral("queue.pause"), QStringLiteral("Hold the queue: queued requests, and the running batch between two items, wait until queue.resume."),
+              false, QJsonObject(),
+              [this, queueStatus](const QJsonObject &, Context &ctx) -> QJsonValue {
+        if (!ctx.dryRun)
+            setPaused(true);
+        return queueStatus();
+    });
+    addMethod(QStringLiteral("queue.resume"), QStringLiteral("Release a paused queue."), false, QJsonObject(),
+              [this, queueStatus](const QJsonObject &, Context &ctx) -> QJsonValue {
+        if (!ctx.dryRun)
+            setPaused(false);
+        return queueStatus();
+    });
+    addMethod(QStringLiteral("queue.cancel"), QStringLiteral("Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests."),
+              false, QJsonObject(),
+              [this](const QJsonObject &, Context &ctx) -> QJsonValue {
+        QJsonObject r;
+        const bool running = mDepth > 1 || mWaitingStep;
+        r.insert(L("running"), running);
+        r.insert(L("dropped"), ctx.dryRun ? mQueue.size() : cancelAll());
+        return r;
+    });
+    addMethod(QStringLiteral("queue.step"), QStringLiteral("In step mode, apply the command that is waiting (same as Apply in the API dock)."),
+              false, QJsonObject(),
+              [this](const QJsonObject &, Context &ctx) -> QJsonValue {
+        QJsonObject r;
+        r.insert(L("approved"), mWaitingStep);
+        if (mWaitingStep)
+            r.insert(L("command"), mWaitingText);
+        if (!ctx.dryRun)
+            approveStep();
+        return r;
+    });
+    QJsonObject stepProps;
+    stepProps.insert(L("enabled"), schemaType("boolean", QStringLiteral("Omit to just read")));
+    addMethod(QStringLiteral("view.stepMode"), QStringLiteral("Step mode: each command waits for Apply in the API dock (or queue.step). Off by default."),
+              false, schemaObject(stepProps),
+              [this](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        const bool enabled = boolParam(p, "enabled", mStepMode);
+        if (!ctx.dryRun)
+            setStepMode(enabled);
+        QJsonObject r;
+        r.insert(L("enabled"), ctx.dryRun ? enabled : mStepMode);
         return r;
     });
 
@@ -824,7 +1815,7 @@ void Server::registerCoreMethods()
             if (!stack)
                 throw Error(NoDocument, QStringLiteral("No document is open"));
             if (mUserMacroOpen)
-                throw Error(Busy, QStringLiteral("Close the open undo.begin first"));
+                throw Error(Busy, QStringLiteral("Close the open undo.begin first"), retryData(false));
             const int steps = qMax(1, intParam(p, "steps", 1));
             for (int i = 0; i < steps; ++i) {
                 if (redo ? !stack->canRedo() : !stack->canUndo())
@@ -850,7 +1841,7 @@ void Server::registerCoreMethods()
         if (!stack)
             throw Error(NoDocument, QStringLiteral("No document is open"));
         if (mUserMacroOpen)
-            throw Error(Busy, QStringLiteral("undo.begin is already open"));
+            throw Error(Busy, QStringLiteral("undo.begin is already open"), retryData(false));
         stack->beginMacro(stringParam(p, "label"));
         mUserMacroOpen = true;
         QJsonObject r;
@@ -879,56 +1870,15 @@ void Server::registerCoreMethods()
     batchProps.insert(L("label"), schemaType("string"));
     batchProps.insert(L("stopOnError"), schemaType("boolean", QStringLiteral("Default true. On error the whole batch is undone.")));
     batchProps.insert(L("delayMs"), schemaType("integer", QStringLiteral("Pause between commands so the user can watch")));
+    batchProps.insert(L("progress"), schemaType("boolean", QStringLiteral("Send progress events {id, done, total} to this connection")));
+    batchProps.insert(L("progressEvery"), schemaType("integer", QStringLiteral("Progress every N commands (default 50; also every 250 ms)")));
     Method batch;
     batch.name = QStringLiteral("batch");
     batch.description = QStringLiteral("Run many commands in one call and one undo step.");
     batch.mutates = true;
     batch.params = schemaObject(batchProps, QStringList() << L("commands"));
     batch.handler = [this](const QJsonObject &p, Context &ctx) -> QJsonValue {
-        const QJsonArray list = p.value(L("commands")).toArray();
-        const bool stopOnError = boolParam(p, "stopOnError", true);
-        const int delayMs = qBound(0, intParam(p, "delayMs", 0), 5000);
-        QJsonArray results;
-        int failedAt = -1;
-        for (int i = 0; i < list.size(); ++i) {
-            const QJsonObject cmd = list.at(i).toObject();
-            const QString method = cmd.value(L("method")).toString();
-            if (method == QLatin1String("batch") || method.startsWith(QLatin1String("undo.")))
-                throw Error(InvalidParams, QStringLiteral("'%1' is not allowed inside batch").arg(method));
-            QJsonObject params = cmd.value(L("params")).toObject();
-            if (ctx.dryRun)
-                params.insert(L("dryRun"), true);
-            try {
-                results.append(dispatch(method, params, false));
-            } catch (const Error &e) {
-                QJsonObject err;
-                err.insert(L("code"), e.code);
-                err.insert(L("message"), e.message);
-                if (stopOnError) {
-                    QJsonObject data;
-                    data.insert(L("failedAt"), i);
-                    data.insert(L("error"), err);
-                    data.insert(L("results"), results);
-                    throw Error(e.code, QStringLiteral("Command %1 (%2) failed: %3").arg(i).arg(method, e.message), data);
-                }
-                QJsonObject r;
-                r.insert(L("error"), err);
-                results.append(r);
-                if (failedAt < 0)
-                    failedAt = i;
-            }
-            if (delayMs > 0 && i + 1 < list.size()) {
-                QElapsedTimer t;
-                t.start();
-                while (t.elapsed() < delayMs)
-                    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
-            }
-        }
-        QJsonObject r;
-        r.insert(L("results"), results);
-        if (failedAt >= 0)
-            r.insert(L("failedAt"), failedAt);
-        return r;
+        return runBatch(p, ctx);
     };
     addMethod(batch);
 
