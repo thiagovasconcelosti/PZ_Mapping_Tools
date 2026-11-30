@@ -710,7 +710,8 @@ class MockEditor:
         return {"count": n}
 
     def m_tile_line(self, p):
-        return self._paint_cells(p, self._cells_line(p["points"], p.get("width", 1)))
+        pts = p.get("points") or [p["from"], p["to"]]
+        return self._paint_cells(p, self._cells_line(pts, p.get("width", 1)))
 
     def m_tile_polygon(self, p):
         return self._paint_cells(p, self._cells_poly(p["points"]))

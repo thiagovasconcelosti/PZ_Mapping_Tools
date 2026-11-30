@@ -51,7 +51,7 @@ def test_schema_valida():
     ok = {"layer": "0_Floor", "x": 0, "y": 0, "w": 2, "h": 2, "tile": ST}
     assert SCHEMA.validate("tilezed", "tile.fill", ok) == []
     assert SCHEMA.validate("tilezed", "tile.fill", dict(ok, w=0))
-    assert SCHEMA.validate("tilezed", "tile.fill", dict(ok, level=0))  # campo extra
+    assert SCHEMA.validate("tilezed", "tile.fill", dict(ok, x="a"))  # tipo errado
     assert "não existe no buildinged" in SCHEMA.validate("buildinged", "tile.fill", ok)[0]
     b = {"commands": [{"method": "tile.set", "params": {"layer": "0_Floor", "x": 1, "y": 1}}]}
     errs = SCHEMA.validate("tilezed", "batch", b)
@@ -140,9 +140,9 @@ def test_buildinged_generico(env):
     with MockBridge("buildinged", port=0) as mb:
         c = TcpClient("buildinged", port=mb.port)
         c.call("building.new", {"width": 10, "height": 8, "floors": 2})
-        room = c.call("room.create", {"name": "kitchen", "floor": "floors_interior_tilesandwood_01_42"})["room"]
+        room = c.call("room.create", {"name": "kitchen", "internalName": "kitchen", "floor": "floors_interior_tilesandwood_01_42"})["room"]
         c.call("batch", {"commands": [
-            {"method": "room.paint", "params": {"room": room, "level": 0, "rects": [[0, 0, 5, 4]]}},
+            {"method": "room.paint", "params": {"room": str(room), "level": 0, "x": 0, "y": 0, "w": 5, "h": 4}},
             {"method": "door.add", "params": {"level": 0, "x": 2, "y": 0, "dir": "N"}},
             {"method": "roof.add", "params": {"level": 1, "x": 0, "y": 0, "w": 10, "h": 8, "type": "PeakWE"}},
         ]})
@@ -183,7 +183,7 @@ def test_cli_validate(env, capsys):
         {"method": "lot.place", "params": {"cell": [0, 0], "file": "a.tbx", "x": 1, "y": 1}}]))
     assert cli_main(["validate", str(d)]) == 1
     out = capsys.readouterr().out
-    assert "ok    " in out and "campo desconhecido 'file'" in out and "2 arquivo(s), 2 comando(s), 1 com erro" in out
+    assert "ok    " in out and "falta 'path'" in out and "2 arquivo(s), 2 comando(s), 1 com erro" in out
 
 
 def test_cli_call_e_run(tz, env, capsys):

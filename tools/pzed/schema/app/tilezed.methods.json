@@ -1,0 +1,3361 @@
+{
+ "methods": [
+  {
+   "description": "Authenticate the connection. Must be the first message.",
+   "mutates": false,
+   "name": "auth",
+   "params": {
+    "properties": {
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Receive event notifications on this connection.",
+   "mutates": false,
+   "name": "events.subscribe",
+   "params": {
+    "properties": {
+     "types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Check the editor answers.",
+   "mutates": false,
+   "name": "app.ping",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Editor name, version, protocol and open documents.",
+   "mutates": false,
+   "name": "app.info",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Queue state: paused, step mode, command waiting for Apply, queued requests.",
+   "mutates": false,
+   "name": "queue.status",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Hold the queue: queued requests, and the running batch between two items, wait until queue.resume.",
+   "mutates": false,
+   "name": "queue.pause",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Release a paused queue.",
+   "mutates": false,
+   "name": "queue.resume",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests.",
+   "mutates": false,
+   "name": "queue.cancel",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "In step mode, apply the command that is waiting (same as Apply in the API dock).",
+   "mutates": false,
+   "name": "queue.step",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Step mode: each command waits for Apply in the API dock (or queue.step). Off by default.",
+   "mutates": false,
+   "name": "view.stepMode",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every method with its JSON Schema.",
+   "mutates": false,
+   "name": "app.methods",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo stack entries of the active document.",
+   "mutates": false,
+   "name": "undo.history",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo steps in the active document.",
+   "mutates": false,
+   "name": "undo.undo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Redo steps in the active document.",
+   "mutates": false,
+   "name": "undo.redo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Group every following call into one undo step until undo.end.",
+   "mutates": false,
+   "name": "undo.begin",
+   "params": {
+    "properties": {
+     "label": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the group opened by undo.begin.",
+   "mutates": false,
+   "name": "undo.end",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run many commands in one call and one undo step.",
+   "mutates": true,
+   "name": "batch",
+   "params": {
+    "properties": {
+     "commands": {
+      "description": "[{method, params}]",
+      "items": {
+       "properties": {
+        "method": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "method"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "delayMs": {
+      "description": "Pause between commands so the user can watch",
+      "type": "integer"
+     },
+     "label": {
+      "type": "string"
+     },
+     "progress": {
+      "description": "Send progress events {id, done, total} to this connection",
+      "type": "boolean"
+     },
+     "progressEvery": {
+      "description": "Progress every N commands (default 50; also every 250 ms)",
+      "type": "integer"
+     },
+     "stopOnError": {
+      "description": "Default true. On error the whole batch is undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "commands"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every menu and toolbar action by name.",
+   "mutates": false,
+   "name": "action.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run a menu action. Actions that open a dialog are refused.",
+   "mutates": true,
+   "name": "action.trigger",
+   "params": {
+    "properties": {
+     "checked": {
+      "description": "For checkable actions",
+      "type": "boolean"
+     },
+     "name": {
+      "description": "Action objectName from action.list",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Screenshot of the view as PNG.",
+   "mutates": false,
+   "name": "view.capture",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Save PNG here instead of returning base64",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "window": {
+      "description": "Whole editor window instead of the map view",
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open maps.",
+   "mutates": false,
+   "name": "doc.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open a .tmx map (or switch to it if already open).",
+   "mutates": false,
+   "name": "doc.open",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create a new map (LevelIsometric, 64x32 tiles).",
+   "mutates": false,
+   "name": "doc.new",
+   "params": {
+    "properties": {
+     "height": {
+      "description": "Default 256",
+      "type": "integer"
+     },
+     "layers": {
+      "description": "Layer names with level prefix. Default: the standard TileZed set",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "path": {
+      "description": "Save here right away",
+      "type": "string"
+     },
+     "width": {
+      "description": "Default 256",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Save the active map, optionally to a new path.",
+   "mutates": false,
+   "name": "doc.save",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Switch to an open map.",
+   "mutates": false,
+   "name": "doc.activate",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the active map. Refuses unsaved changes unless force.",
+   "mutates": false,
+   "name": "doc.close",
+   "params": {
+    "properties": {
+     "force": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Center the view on a tile.",
+   "mutates": false,
+   "name": "view.center",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tile selection in the active map: rects, bounds, tile count. With tiles=true also lists the tiles in it (max 4096 cells).",
+   "mutates": false,
+   "name": "selection.get",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "Only this layer (with tiles=true)",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Include the tiles inside the selection",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the tile selection (shows on screen, undoable).",
+   "mutates": true,
+   "name": "selection.set",
+   "params": {
+    "properties": {
+     "rects": {
+      "description": "Rectangles; empty list clears",
+      "items": {
+       "description": "{x, y, w, h}",
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "rects"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Camera follows each edit (default on). Returns the current setting.",
+   "mutates": false,
+   "name": "view.follow",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set the zoom scale (1 = 100%).",
+   "mutates": false,
+   "name": "view.zoom",
+   "params": {
+    "properties": {
+     "scale": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "scale"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show a level (floor).",
+   "mutates": false,
+   "name": "view.level",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "level"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Layers of the active map.",
+   "mutates": false,
+   "name": "layer.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a tile layer, e.g. 1_Floor.",
+   "mutates": true,
+   "name": "layer.add",
+   "params": {
+    "properties": {
+     "name": {
+      "description": "Name with level prefix",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tile name at x,y in a layer (empty = no tile).",
+   "mutates": false,
+   "name": "tile.get",
+   "params": {
+    "properties": {
+     "layer": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set one tile.",
+   "mutates": true,
+   "name": "tile.set",
+   "params": {
+    "properties": {
+     "layer": {
+      "type": "string"
+     },
+     "tile": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "tile"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Fill a rectangle with one tile.",
+   "mutates": true,
+   "name": "tile.fill",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "e.g. 0_Floor",
+      "type": "string"
+     },
+     "tile": {
+      "description": "tileset_index, e.g. floors_exterior_street_01_0",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "w",
+     "h",
+     "tile"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set many tiles at once (list, or rows + legend). Much faster than many tile.set calls.",
+   "mutates": true,
+   "name": "tile.paint",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "Default layer for every tile",
+      "type": "string"
+     },
+     "legend": {
+      "description": "char -> tile name (\"\" erases)",
+      "type": "object"
+     },
+     "rows": {
+      "description": "Rows of characters from (x, y); each char is looked up in legend; '.' and ' ' skip",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "tiles": {
+      "description": "Tiles to set",
+      "items": {
+       "description": "{x, y, tile, layer?}; tile \"\" erases",
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "x": {
+      "description": "Origin for rows",
+      "type": "integer"
+     },
+     "y": {
+      "description": "Origin for rows",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Walls around a room rectangle using one wall style (West, North, NorthWest corner, SouthEast pillar).",
+   "mutates": true,
+   "name": "wall.rect",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Default 0_Walls",
+      "type": "string"
+     },
+     "north": {
+      "type": "string"
+     },
+     "northWest": {
+      "type": "string"
+     },
+     "southEast": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "west": {
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h",
+     "west",
+     "north",
+     "northWest",
+     "southEast"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Erase tiles in a rectangle.",
+   "mutates": true,
+   "name": "tile.erase",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Replace tile A with tile B (whole layer, or a rect).",
+   "mutates": true,
+   "name": "tile.replace",
+   "params": {
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "to": {
+      "description": "Empty string erases",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "layer",
+     "from",
+     "to"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Build a room: floor plus the four walls around the interior rect x,y,w,h, with corner and post pieces, and optional door/window openings. One undo step.",
+   "mutates": true,
+   "name": "room.build",
+   "params": {
+    "properties": {
+     "floor": {
+      "description": "Floor tile; omit to keep the current floor",
+      "type": "string"
+     },
+     "h": {
+      "description": "Interior height",
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "openings": {
+      "description": "[{side: north|south|west|east, at: offset along the side, type: door|window}]",
+      "type": "array"
+     },
+     "pieces": {
+      "description": "Override pieces: west, north, northWest, southEast, westDoor, northDoor, westWindow, northWindow",
+      "type": "object"
+     },
+     "w": {
+      "description": "Interior width",
+      "type": "integer"
+     },
+     "wall": {
+      "description": "Wall tileset, e.g. walls_exterior_house_01 (pieces _0 W, _1 N, _2 NW, _3 SE, _8/_9 window, _10/_11 door)",
+      "type": "string"
+     },
+     "x": {
+      "description": "Interior left",
+      "type": "integer"
+     },
+     "y": {
+      "description": "Interior top",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Build a straight road with optional sidewalks on both sides. One undo step.",
+   "mutates": true,
+   "name": "road.build",
+   "params": {
+    "properties": {
+     "direction": {
+      "description": "ew (along x) or ns (along y), default ew",
+      "type": "string"
+     },
+     "length": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "sidewalk": {
+      "description": "Sidewalk width on each side, default 2; 0 for none",
+      "type": "integer"
+     },
+     "sidewalkTile": {
+      "description": "Default floors_exterior_tilesandstone_01_0",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Asphalt tiles picked at random; default floors_exterior_street_01_16/17",
+      "type": "array"
+     },
+     "width": {
+      "description": "Asphalt width, default 6",
+      "type": "integer"
+     },
+     "x": {
+      "description": "Start of the asphalt",
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "length"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint the floor from a color image: each pixel becomes one tile, using the color rules of Rules.txt (bitmap 0) or a palette you pass. One undo step.",
+   "mutates": true,
+   "name": "terrain.fromBmp",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "Default 0_Floor",
+      "type": "string"
+     },
+     "palette": {
+      "description": "{\"#RRGGBB\": tile or [tiles]}; overrides Rules.txt colors",
+      "type": "object"
+     },
+     "path": {
+      "description": "PNG/BMP file",
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "x": {
+      "description": "Map x of the image's left edge, default 0",
+      "type": "integer"
+     },
+     "y": {
+      "description": "Default 0",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run Lua on the active map (global 'map', print() and result(v) are captured). All changes are one undo step.",
+   "mutates": true,
+   "name": "lua.exec",
+   "params": {
+    "properties": {
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Terrain types (BMP rules) the map uses, or Rules.txt from the configuration folder when the map has none yet.",
+   "mutates": false,
+   "name": "terrain.types",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Styles from Curbs.txt, Edges.txt, Fences.txt and Roads.txt (traffic lines).",
+   "mutates": false,
+   "name": "ground.styles",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint terrain into the map BMP by type or color; TileZed's BmpBlender then picks the tiles and blends (Rules.txt + Blends.txt), as the BMP brush does. Loads the configuration's rules when the map has none. One undo step.",
+   "mutates": true,
+   "name": "terrain.paint",
+   "params": {
+    "properties": {
+     "apply": {
+      "description": "Also bake the result into the tile layers (BMP To Layers). Default false",
+      "type": "boolean"
+     },
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "color": {
+      "description": "Or the BMP color: \"#RRGGBB\", \"r g b\" or [r, g, b]",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "legend": {
+      "description": "char -> type or color",
+      "type": "object"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "rows": {
+      "description": "Rows of characters from (x, y); each char is looked up in legend; '.' and ' ' skip",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "seed": {
+      "description": "Re-seed the tile variation of the painted cells (same seed, same tiles)",
+      "type": "integer"
+     },
+     "type": {
+      "description": "Terrain type: Rules.txt label (\"Dark Grass\", \"darkgrass\"), alias or tile name; \"none\" clears",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint a region of BMP 0 or 1 with a color or terrain type (blends recalculated). One undo step.",
+   "mutates": true,
+   "name": "bmp.paint",
+   "params": {
+    "properties": {
+     "apply": {
+      "description": "Also bake the result into the tile layers (BMP To Layers). Default false",
+      "type": "boolean"
+     },
+     "bmp": {
+      "description": "0 = ground BMP, 1 = vegetation BMP",
+      "type": "integer"
+     },
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "color": {
+      "description": "Or the BMP color: \"#RRGGBB\", \"r g b\" or [r, g, b]",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "legend": {
+      "description": "char -> type or color",
+      "type": "object"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "rows": {
+      "description": "Rows of characters from (x, y); each char is looked up in legend; '.' and ' ' skip",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "seed": {
+      "description": "Re-seed the tile variation of the painted cells (same seed, same tiles)",
+      "type": "integer"
+     },
+     "type": {
+      "description": "Terrain type: Rules.txt label (\"Dark Grass\", \"darkgrass\"), alias or tile name; \"none\" clears",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bmp"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Flood fill in BMP 0 or 1 from x,y (connected pixels of the same color), like the BMP bucket. One undo step.",
+   "mutates": true,
+   "name": "bmp.fill",
+   "params": {
+    "properties": {
+     "bmp": {
+      "type": "integer"
+     },
+     "color": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "within": {
+      "description": "Optional {x, y, w, h} limit",
+      "type": "object"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bmp",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Copy an image into BMP 0 or 1 at x,y (pixel = BMP color). Transparent pixels are skipped; colors without a rule are skipped unless allColors. One undo step.",
+   "mutates": true,
+   "name": "bmp.fromImage",
+   "params": {
+    "properties": {
+     "allColors": {
+      "description": "Copy colors that have no rule too",
+      "type": "boolean"
+     },
+     "bmp": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "PNG/BMP file",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bmp",
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Turn the BMP NoBlend flag on or off in a region (blend layers), like the Prevent Blending tool. Turning it on also erases blend tiles drawn there. One undo step.",
+   "mutates": true,
+   "name": "bmp.noBlend",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layers": {
+      "description": "Blend layers; default all of them",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "on": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "BMP To Layers: put the tiles the BmpBlender made into the real tile layers and clear the BMP pixels (region, default whole map). One undo step.",
+   "mutates": true,
+   "name": "bmp.apply",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Erase blend tiles in level 0 layers that the BmpBlender would not place there (orphans, overlapping or duplicated blends), the same test the BMP brush uses. NoBlend cells are kept. One undo step.",
+   "mutates": true,
+   "name": "blend.cleanup",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "list": {
+      "description": "Return the removed tiles (max 500)",
+      "type": "boolean"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Draw a curb along a path of grid-line vertices with the Curbs.txt pieces (corners and joins picked like the Draw Curb tool), plus optional sunken (lowered) parts. One undo step.",
+   "mutates": true,
+   "name": "curb.draw",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "Default: style layer, else 0_Curbs, else 0_FloorOverlay",
+      "type": "string"
+     },
+     "path": {
+      "description": "Vertices [[x, y], ...] on tile grid lines; horizontal/vertical segments, x or y may be .5",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "side": {
+      "description": "near (default) or far piece set",
+      "type": "string"
+     },
+     "style": {
+      "description": "Curbs.txt label; default the first",
+      "type": "string"
+     },
+     "sunken": {
+      "description": "Lowered parts: [x, y] curb tile (3 tiles centered on it) or [[x0, y0], [x1, y1]]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "sunkenLength": {
+      "description": "Length for single-point sunken parts, default 3",
+      "type": "integer"
+     },
+     "suppressBlend": {
+      "description": "Erase blend tiles under the curb and set NoBlend (tool option). Default false",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Draw Edges.txt edges (w/n/e/s plus inner and outer corners, like the Draw Edge tool) around a region, or along a path of tile cells. One undo step.",
+   "mutates": true,
+   "name": "edge.draw",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "dash": {
+      "description": "[length, gap] for dashed edges",
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Default: style layer, else 0_FloorOverlay",
+      "type": "string"
+     },
+     "path": {
+      "description": "Tile cells [[x, y], ...]; horizontal/vertical segments",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "side": {
+      "description": "For path: edge side, 'n' or 's' for horizontal and 'w' or 'e' for vertical segments, e.g. \"nw\" (default)",
+      "type": "string"
+     },
+     "style": {
+      "description": "Edges.txt label; default the first",
+      "type": "string"
+     },
+     "suppressBlend": {
+      "description": "Erase blend tiles under and set NoBlend. Default false",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Draw a Fences.txt fence along a path of grid-line vertices (alternating pieces, NorthWest corners like the Draw Fence tool), with posts at free ends and corners, and optional gates. One undo step.",
+   "mutates": true,
+   "name": "fence.draw",
+   "params": {
+    "properties": {
+     "closed": {
+      "description": "Join the last point to the first",
+      "type": "boolean"
+     },
+     "gateLayer": {
+      "description": "Layer for the gate door when the style has a gate-space piece; default <level>_Walls2",
+      "type": "string"
+     },
+     "gates": {
+      "description": "Tile cells [[x, y], ...] on the fence that become gates",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "layer": {
+      "description": "Default: style layer, else 0_Walls",
+      "type": "string"
+     },
+     "path": {
+      "description": "Vertices [[x, y], ...] on tile grid lines; horizontal/vertical segments",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "posts": {
+      "description": "Post on vertices whose tile is still free. Default true",
+      "type": "boolean"
+     },
+     "style": {
+      "description": "Fences.txt label; default the first",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Walls along a path of grid-line vertices. Walls only use the West and North pieces (a wall on the south or east side of a cell goes on the neighbor cell), NorthWest where two meet in a cell and the SouthEast post where they meet at a cell corner. Joins existing walls of the same style. One undo step.",
+   "mutates": true,
+   "name": "wall.path",
+   "params": {
+    "properties": {
+     "closed": {
+      "description": "Join the last point to the first",
+      "type": "boolean"
+     },
+     "layer": {
+      "description": "Default <level>_Walls",
+      "type": "string"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "objectLayer": {
+      "description": "Layer for opening objects, default <level>_Walls2",
+      "type": "string"
+     },
+     "openings": {
+      "description": "[{at: [x, y] cell, type: door|window, side?: north|west, tile?: frame piece, object?: tile on objectLayer}]",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "path": {
+      "description": "Vertices [[x, y], ...] on tile grid lines; horizontal/vertical segments",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "style": {
+      "description": "BuildingTiles.txt wall entry (its West tile, e.g. walls_exterior_house_01_0) or a wall tileset name",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Pieces: west, north, northWest, southEast, westDoor, northDoor, westWindow, northWindow",
+      "type": "object"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tiles along a straight line between two cells (Bresenham). tiles are picked with a fixed seed. One undo step.",
+   "mutates": true,
+   "name": "tile.line",
+   "params": {
+    "properties": {
+     "from": {
+      "description": "[x, y]",
+      "type": "array"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "tile": {
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Pick one per cell",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "to": {
+      "description": "[x, y]",
+      "type": "array"
+     }
+    },
+    "required": [
+     "layer",
+     "from",
+     "to"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tiles on a polygon given by tile cells: outline (Bresenham) and, with fill (default), every cell inside; fill and outline use the same cells. One undo step.",
+   "mutates": true,
+   "name": "tile.polygon",
+   "params": {
+    "properties": {
+     "fill": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "layer": {
+      "type": "string"
+     },
+     "points": {
+      "description": "Vertices [[x, y], ...] (cells)",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "tile": {
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Pick one per cell",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "layer",
+     "points"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "A whole road in one command along a path of center-line vertices (horizontal, vertical or 45 degree segments): sidewalks, asphalt (road.build), curbs around the asphalt with corner joins, and center lines that stop at turns. Diagonal segments get asphalt and sidewalk only. One undo step.",
+   "mutates": true,
+   "name": "road.profile",
+   "params": {
+    "properties": {
+     "curb": {
+      "description": "Curbs.txt style, true (first style) or false. Default true when there is a sidewalk",
+      "type": "string"
+     },
+     "curbLayer": {
+      "description": "Default: style layer, else 0_Curbs, else 0_FloorOverlay",
+      "type": "string"
+     },
+     "curbSwap": {
+      "description": "Swap the far/near piece sets",
+      "type": "boolean"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "lines": {
+      "description": "Center lines: Roads.txt lines name, true (first), or {innerNS, innerWE, outerNS, outerWE}",
+      "type": "string"
+     },
+     "linesLayer": {
+      "description": "Default <level>_FloorOverlay",
+      "type": "string"
+     },
+     "path": {
+      "description": "Center-line vertices [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "sidewalk": {
+      "description": "Sidewalk width on each side, default 2; 0 for none",
+      "type": "integer"
+     },
+     "sidewalkTile": {
+      "description": "Default floors_exterior_tilesandstone_01_0",
+      "type": "string"
+     },
+     "suppressBlend": {
+      "description": "Curb option: erase blend tiles under it and set NoBlend",
+      "type": "boolean"
+     },
+     "tiles": {
+      "description": "Asphalt tiles (default those of road.build)",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "width": {
+      "description": "Asphalt width, default 6",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "A road crossing in one command: X (4 arms), T (3 arms) or L (2 arms) around the center vertex 'at', with sidewalks, curbs around the corners and center lines cut at the crossing. One undo step.",
+   "mutates": true,
+   "name": "road.intersection",
+   "params": {
+    "properties": {
+     "armLength": {
+      "description": "Arm length from the crossing, default width + 2",
+      "type": "integer"
+     },
+     "arms": {
+      "description": "Explicit arms, e.g. [\"n\", \"e\"]; overrides type",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "at": {
+      "description": "Center vertex [x, y]",
+      "type": "array"
+     },
+     "curb": {
+      "description": "Curbs.txt style, true (first style) or false. Default true when there is a sidewalk",
+      "type": "string"
+     },
+     "curbLayer": {
+      "description": "Default: style layer, else 0_Curbs, else 0_FloorOverlay",
+      "type": "string"
+     },
+     "curbSwap": {
+      "description": "Swap the far/near piece sets",
+      "type": "boolean"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "lines": {
+      "description": "Center lines: Roads.txt lines name, true (first), or {innerNS, innerWE, outerNS, outerWE}",
+      "type": "string"
+     },
+     "linesLayer": {
+      "description": "Default <level>_FloorOverlay",
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "sidewalk": {
+      "description": "Sidewalk width on each side, default 2; 0 for none",
+      "type": "integer"
+     },
+     "sidewalkTile": {
+      "description": "Default floors_exterior_tilesandstone_01_0",
+      "type": "string"
+     },
+     "stem": {
+      "description": "T: direction of the stem n|s|e|w (default s)",
+      "type": "string"
+     },
+     "suppressBlend": {
+      "description": "Curb option: erase blend tiles under it and set NoBlend",
+      "type": "boolean"
+     },
+     "tiles": {
+      "description": "Asphalt tiles (default those of road.build)",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "type": {
+      "description": "X, T or L (default X)",
+      "type": "string"
+     },
+     "width": {
+      "description": "Asphalt width, default 6",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "at"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Wear on asphalt: potholes, cracks and stains from the rules (labels with Pothole, Crack, Stain/Oil) at a seeded density. mode bmp (default) paints the BMP so the blender adds the blends; mode tiles puts the tiles in an overlay layer. Only cells on asphalt are used. One undo step.",
+   "mutates": true,
+   "name": "road.decay",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "Single cells [[x, y], ...]",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "density": {
+      "description": "Share of asphalt cells that start a defect, 0..1, default 0.04",
+      "type": "number"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "kinds": {
+      "description": "potholes, cracks, stains (default potholes and cracks)",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "layer": {
+      "description": "tiles mode: overlay layer, default 0_FloorOverlay",
+      "type": "string"
+     },
+     "mode": {
+      "description": "bmp (default) or tiles",
+      "type": "string"
+     },
+     "onlyOn": {
+      "description": "Floor tile names or prefixes that count as asphalt",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "polygon": {
+      "description": "Polygon vertices as tile cells [[x, y], ...]; outline and inside are included",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "rect": {
+      "description": "{x, y, w, h}",
+      "type": "object"
+     },
+     "rects": {
+      "description": "List of {x, y, w, h}",
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "region": {
+      "description": "Any of the region forms above, nested",
+      "type": "object"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "stainTiles": {
+      "description": "Tiles for stains when the rules have none",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a layer (tile or object). One undo step.",
+   "mutates": true,
+   "name": "layer.remove",
+   "params": {
+    "properties": {
+     "name": {
+      "description": "Layer name with level prefix, e.g. 0_Furniture2",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Rename a layer; the level prefix stays. One undo step.",
+   "mutates": true,
+   "name": "layer.rename",
+   "params": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "newName": {
+      "description": "New name, with or without the same level prefix",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "newName"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Show or hide layers in the editor (view state; TileZed has no undo for this).",
+   "mutates": false,
+   "name": "layer.visible",
+   "params": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "names": {
+      "description": "Several layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "visible": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "visible"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move a layer up or down in the layer stack (draw order). One undo step.",
+   "mutates": true,
+   "name": "layer.move",
+   "params": {
+    "properties": {
+     "crossLevels": {
+      "description": "Allow moving into the next level, as TileZed does; default false",
+      "type": "boolean"
+     },
+     "direction": {
+      "description": "up (drawn later) or down",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "steps": {
+      "description": "Default 1",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "direction"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tilesets of the active map with how many cells use each.",
+   "mutates": false,
+   "name": "tileset.list",
+   "params": {
+    "properties": {
+     "usedOnly": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add tilesets from the Tilesets.txt catalog to the active map. One undo step.",
+   "mutates": true,
+   "name": "tileset.add",
+   "params": {
+    "properties": {
+     "name": {
+      "description": "e.g. floors_exterior_street_01",
+      "type": "string"
+     },
+     "names": {
+      "description": "Several tilesets",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tile sheets that Tilesets.txt or the map asks for but that are not loaded, with the expected image paths.",
+   "mutates": false,
+   "name": "tiles.missing",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove tilesets whose images are missing from the active map (Remove Missing Tilesets). One undo step.",
+   "mutates": true,
+   "name": "tileset.removeMissing",
+   "params": {
+    "properties": {
+     "unusedOnly": {
+      "description": "Keep missing tilesets that cells still use; default false like the menu",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Find tiles by name among the loaded tilesets (substring, * wildcard or regex). Suggests close names when nothing matches.",
+   "mutates": false,
+   "name": "tile.search",
+   "params": {
+    "properties": {
+     "limit": {
+      "description": "Default 50, max 2000",
+      "type": "integer"
+     },
+     "query": {
+      "type": "string"
+     },
+     "regex": {
+      "description": "Treat query as a regular expression",
+      "type": "boolean"
+     },
+     "tileset": {
+      "description": "Only this tileset",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tiles inside a rectangle, per layer, with a count of each tile name (max 4096 cells listed).",
+   "mutates": false,
+   "name": "tile.query",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "Only this layer",
+      "type": "string"
+     },
+     "limit": {
+      "description": "Cells listed, default 4096",
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Grid of tile names per layer for a rectangle (palette form). Feed it to tile.restore, selection.paste or view.diff.",
+   "mutates": false,
+   "name": "tile.snapshot",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "keepEmptyLayers": {
+      "description": "Include layers with no tiles in the rect",
+      "type": "boolean"
+     },
+     "layers": {
+      "description": "Only these layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "path": {
+      "description": "Also write the snapshot JSON here",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Write a snapshot back into the map (empty cells are erased). One undo step.",
+   "mutates": true,
+   "name": "tile.restore",
+   "params": {
+    "properties": {
+     "createLayers": {
+      "description": "Create missing layers, default true",
+      "type": "boolean"
+     },
+     "eraseEmpty": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "layers": {
+      "description": "Only these layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "snapshot": {
+      "description": "From tile.snapshot, or a path to its .json",
+      "type": "object"
+     },
+     "x": {
+      "description": "Default: the snapshot's x",
+      "type": "integer"
+     },
+     "y": {
+      "description": "Default: the snapshot's y",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "snapshot"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Copy tiles of a rect (or the current tile selection) under a name, for selection.paste / stamp.place.",
+   "mutates": false,
+   "name": "selection.copy",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "layers": {
+      "description": "Only these layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "name": {
+      "type": "string"
+     },
+     "path": {
+      "description": "Also save it as a .json stamp file",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paste a stamp from selection.copy at x,y. One undo step.",
+   "mutates": true,
+   "name": "selection.paste",
+   "params": {
+    "properties": {
+     "createLayers": {
+      "description": "Create missing layers, default true",
+      "type": "boolean"
+     },
+     "eraseEmpty": {
+      "description": "Erase where the stamp is empty; default false (like the stamp brush)",
+      "type": "boolean"
+     },
+     "layers": {
+      "description": "Only these source layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "levelOffset": {
+      "description": "Move to another level, e.g. 1 puts 0_Floor into 1_Floor",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Stamp saved by selection.copy",
+      "type": "string"
+     },
+     "x": {
+      "description": "Top-left target",
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place a stamp by name (selection.copy) or from a file (.json, .tmx, .tbx) at x,y. One undo step.",
+   "mutates": true,
+   "name": "stamp.place",
+   "params": {
+    "properties": {
+     "createLayers": {
+      "description": "Create missing layers, default true",
+      "type": "boolean"
+     },
+     "eraseEmpty": {
+      "description": "Erase where the stamp is empty; default false (like the stamp brush)",
+      "type": "boolean"
+     },
+     "layers": {
+      "description": "Only these source layers",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "levelOffset": {
+      "description": "Move to another level, e.g. 1 puts 0_Floor into 1_Floor",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Stamp saved by selection.copy",
+      "type": "string"
+     },
+     "path": {
+      "description": "A .json stamp (selection.copy/tile.snapshot), or a .tmx/.tbx whose tile layers are stamped",
+      "type": "string"
+     },
+     "x": {
+      "description": "Top-left target",
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Stamps kept by selection.copy in this session; with dir, also stamp files (.json/.tmx/.tbx) in that folder.",
+   "mutates": false,
+   "name": "stamp.list",
+   "params": {
+    "properties": {
+     "dir": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "RoomDefs of the map (N_RoomDefs object groups).",
+   "mutates": false,
+   "name": "roomdef.list",
+   "params": {
+    "properties": {
+     "level": {
+      "description": "Default: all levels",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a RoomDef (one or more rects) on a level. Several rects get the '#' suffix, as TileZed does. One undo step.",
+   "mutates": true,
+   "name": "roomdef.add",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Room name; default roomN",
+      "type": "string"
+     },
+     "rects": {
+      "description": "Several rects of the same room",
+      "items": {
+       "description": "{x, y, w, h}",
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove RoomDefs by name and/or those touching a rect (Remove RoomDefs). One undo step.",
+   "mutates": true,
+   "name": "roomdef.remove",
+   "params": {
+    "properties": {
+     "all": {
+      "description": "Remove every RoomDef of the level(s)",
+      "type": "boolean"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default: all levels",
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Merge RoomDefs (by names or touching a rect) into one room (Merge RoomDefs). One undo step.",
+   "mutates": true,
+   "name": "roomdef.merge",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "name": {
+      "description": "Name of the merged room; default roomN",
+      "type": "string"
+     },
+     "names": {
+      "description": "RoomDef names to merge",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create RoomDefs from the walls and floors (Auto RoomDefs), for a rect or the whole map. One undo step.",
+   "mutates": true,
+   "name": "roomdef.auto",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default: every level",
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Object groups (zones, RoomDefs, lots) of the active map.",
+   "mutates": false,
+   "name": "objectgroup.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add an object group, e.g. 0_Zones. One undo step.",
+   "mutates": true,
+   "name": "objectgroup.add",
+   "params": {
+    "properties": {
+     "color": {
+      "description": "#RRGGBB",
+      "type": "string"
+     },
+     "name": {
+      "description": "With level prefix",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a map object (zone, marker) to an object group: rect, polygon or polyline. One undo step.",
+   "mutates": true,
+   "name": "object.add",
+   "params": {
+    "properties": {
+     "group": {
+      "description": "Object group, e.g. 0_Zones; created if missing",
+      "type": "string"
+     },
+     "h": {
+      "type": "number"
+     },
+     "level": {
+      "description": "Level used when group has no prefix, default 0",
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "polygon": {
+      "description": "[[x, y], ...] in tiles",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "polyline": {
+      "description": "[[x, y], ...] in tiles",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "props": {
+      "description": "Custom properties (string values)",
+      "type": "object"
+     },
+     "type": {
+      "description": "Object type, e.g. TownZone, Forest, Nav",
+      "type": "string"
+     },
+     "w": {
+      "type": "number"
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "group"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Map objects, optionally filtered by group, type, name or a rect they touch.",
+   "mutates": false,
+   "name": "object.list",
+   "params": {
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a map object: rename, type, rect, polygon/polyline points, properties. One undo step.",
+   "mutates": true,
+   "name": "object.edit",
+   "params": {
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "h": {
+      "type": "number"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "name": {
+      "description": "Find by name (when no index)",
+      "type": "string"
+     },
+     "polygon": {
+      "description": "[[x, y], ...] in tiles",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "polyline": {
+      "description": "[[x, y], ...] in tiles",
+      "items": {
+       "type": "array"
+      },
+      "type": "array"
+     },
+     "props": {
+      "description": "Properties to set",
+      "type": "object"
+     },
+     "removeProps": {
+      "description": "Properties to remove",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "rename": {
+      "description": "New name",
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "w": {
+      "type": "number"
+     },
+     "x": {
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "group"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a map object by index or name, or every object of a type with all:true. One undo step.",
+   "mutates": true,
+   "name": "object.remove",
+   "params": {
+    "properties": {
+     "all": {
+      "description": "With type: remove every object of that type in the group",
+      "type": "boolean"
+     },
+     "group": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "group"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Lots (other .tmx/.tbx maps placed as 'lot' objects) in the active map.",
+   "mutates": false,
+   "name": "lot.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place a .tmx or .tbx as a lot at x,y on a level. One undo step.",
+   "mutates": true,
+   "name": "lot.add",
+   "params": {
+    "properties": {
+     "group": {
+      "description": "Object group; default the level's Lots group (created if missing)",
+      "type": "string"
+     },
+     "level": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "path": {
+      "description": "Absolute, or relative to the map's folder",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move a lot to x,y and optionally to another level. One undo step.",
+   "mutates": true,
+   "name": "lot.move",
+   "params": {
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Move into this level's Lots group",
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "group",
+     "index",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a lot by group+index, or every lot of a path. One undo step.",
+   "mutates": true,
+   "name": "lot.remove",
+   "params": {
+    "properties": {
+     "group": {
+      "type": "string"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Convert Selection To Lot without the dialog: writes the tiles (and RoomDefs) of a rect to a new .tmx, optionally erases them and places the new file as a lot. One undo step.",
+   "mutates": true,
+   "name": "lot.fromSelection",
+   "params": {
+    "properties": {
+     "addLot": {
+      "description": "Place the new lot where the tiles were, default true",
+      "type": "boolean"
+     },
+     "emptyLevels": {
+      "description": "Keep empty upper levels, default false",
+      "type": "boolean"
+     },
+     "eraseSource": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "group": {
+      "description": "Object group for the lot; default 0_Lots",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Level of the selection; default the current level",
+      "type": "integer"
+     },
+     "levelIsometric": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "New .tmx file",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Lua tools from LuaTools.txt with their options (needs an open map to read options).",
+   "mutates": false,
+   "name": "lua.tools",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run a LuaTools.txt tool without the mouse: press at x,y, drag to x2,y2, release. Coordinates may be fractional (the fraction picks the tile corner, as with the mouse). Options as in the tool dialog. One undo step.",
+   "mutates": true,
+   "name": "lua.runTool",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "Layer the tool sees as current; default the current layer",
+      "type": "string"
+     },
+     "modifiers": {
+      "description": "{alt, control, shift} as in the tool (e.g. curb: alt = far side, control = raise/lower)",
+      "type": "object"
+     },
+     "name": {
+      "description": "Tool label (e.g. Draw Curb) or script name (tool-curb)",
+      "type": "string"
+     },
+     "options": {
+      "description": "name -> value; list options take the item label or its 1-based index",
+      "type": "object"
+     },
+     "x": {
+      "type": "number"
+     },
+     "x2": {
+      "description": "Default x",
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     },
+     "y2": {
+      "description": "Default y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Lua scripts in the TileZed lua folders (name, path, first comment lines).",
+   "mutates": false,
+   "name": "lua.scripts",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run a script from the TileZed lua folder on the active map, without the file dialog. Global 'args' holds the arguments; with a rect the script sees it as the tile selection. One undo step.",
+   "mutates": true,
+   "name": "lua.runScript",
+   "params": {
+    "properties": {
+     "args": {
+      "type": "object"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "name": {
+      "description": "Script name (fix-sand) or path",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Custom properties of the map, a layer, a tile (.tmx) or a tile in a .tiles file.",
+   "mutates": false,
+   "name": "props.get",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "For target layer",
+      "type": "string"
+     },
+     "path": {
+      "description": "For tiledef: the .tiles file",
+      "type": "string"
+     },
+     "target": {
+      "description": "map, layer, tile (tileset tile in the .tmx) or tiledef (.tiles file)",
+      "type": "string"
+     },
+     "tile": {
+      "description": "For tile/tiledef, e.g. fixtures_doors_01_0",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set or remove custom properties (map/layer/tile: one undo step; tiledef: writes the .tiles file).",
+   "mutates": true,
+   "name": "props.set",
+   "params": {
+    "properties": {
+     "layer": {
+      "description": "For target layer",
+      "type": "string"
+     },
+     "path": {
+      "description": "For tiledef: the .tiles file",
+      "type": "string"
+     },
+     "remove": {
+      "description": "Names to remove",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "set": {
+      "description": "name -> value",
+      "type": "object"
+     },
+     "target": {
+      "description": "map, layer, tile (tileset tile in the .tmx) or tiledef (.tiles file)",
+      "type": "string"
+     },
+     "tile": {
+      "description": "For tile/tiledef, e.g. fixtures_doors_01_0",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Apply Automapping rules without dialogs: the map's automapping-rules.txt, or a rules .txt/.tmx you pass (optionally only inside a rect). One undo step.",
+   "mutates": true,
+   "name": "automap.run",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "rules": {
+      "description": "Rules list .txt or a rule map .tmx; default the map's own rules",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Resize the map (Resize Map without the dialog); offset moves the old content. One undo step.",
+   "mutates": true,
+   "name": "map.resize",
+   "params": {
+    "properties": {
+     "height": {
+      "type": "integer"
+     },
+     "offsetX": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "offsetY": {
+      "description": "Default 0",
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Shift layer contents (Offset Map without the dialog), optionally wrapping. One undo step.",
+   "mutates": true,
+   "name": "map.offset",
+   "params": {
+    "properties": {
+     "dx": {
+      "type": "integer"
+     },
+     "dy": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layers": {
+      "description": "Default: every layer",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "wrapX": {
+      "type": "boolean"
+     },
+     "wrapY": {
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "dx",
+     "dy"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Render the whole map (or a rect / one level) to a PNG, like Save As Image, without the dialog.",
+   "mutates": false,
+   "name": "map.saveImage",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Only this level",
+      "type": "integer"
+     },
+     "lots": {
+      "description": "Draw lots, default true",
+      "type": "boolean"
+     },
+     "noRender": {
+      "description": "Draw NoRender layers, default false",
+      "type": "boolean"
+     },
+     "objects": {
+      "description": "Draw object layers, default false",
+      "type": "boolean"
+     },
+     "path": {
+      "description": "PNG to write",
+      "type": "string"
+     },
+     "scale": {
+      "description": "Default 0.25",
+      "type": "number"
+     },
+     "visibleOnly": {
+      "description": "Only visible layers, default false",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Find placement errors: missing tiles, blends without their terrain, duplicate blends, loose curbs, open wall corners, doors/windows off walls, traffic lines off asphalt or across intersections, tiles in the wrong layer, cell border mismatches. fix:true repairs the simple ones in one undo step.",
+   "mutates": true,
+   "name": "map.lint",
+   "params": {
+    "properties": {
+     "fix": {
+      "description": "Default false",
+      "type": "boolean"
+     },
+     "limit": {
+      "description": "Max issues listed, default 1000",
+      "type": "integer"
+     },
+     "options": {
+      "description": "asphalt: [tileset prefixes], lines: [prefixes], roadWidth (default 12), borderLayers",
+      "type": "object"
+     },
+     "region": {
+      "description": "{x, y, w, h}; default the whole map",
+      "type": "object"
+     },
+     "rules": {
+      "description": "missing-tile, orphan-blend, duplicate-blend, curb, wall-corner, opening-outside-wall, traffic-line, wrong-layer, cell-border",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Check Maps without the window: missing tile sources, invisible tiles, vegetation rules, rearranged tiles. Checks the active map, or a .tmx you pass.",
+   "mutates": false,
+   "name": "check.map",
+   "params": {
+    "properties": {
+     "limit": {
+      "description": "Max issues listed, default 2000",
+      "type": "integer"
+     },
+     "path": {
+      "description": "A .tmx to check instead of the active map",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Select wall tiles that BuildingTiles.txt does not know (Select Unknown Walls). Undoable selection change.",
+   "mutates": true,
+   "name": "select.unknownWalls",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "description": "Default the current level",
+      "type": "integer"
+     },
+     "select": {
+      "description": "Change the selection, default true",
+      "type": "boolean"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Compare before/after: two PNGs (e.g. from view.capture) or two snapshots (tile.snapshot). Returns a PNG with the changes in red, plus the changed area.",
+   "mutates": false,
+   "name": "view.diff",
+   "params": {
+    "properties": {
+     "after": {
+      "description": "Same kind as before",
+      "type": "string"
+     },
+     "before": {
+      "description": "PNG path, snapshot object, or snapshot .json path",
+      "type": "string"
+     },
+     "cell": {
+      "description": "Snapshot mode: pixels per tile, default 8",
+      "type": "integer"
+     },
+     "path": {
+      "description": "Write the diff PNG here instead of returning base64",
+      "type": "string"
+     },
+     "threshold": {
+      "description": "PNG mode: per-channel difference that counts as a change, default 24",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "before",
+     "after"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Bounding rect of the last edit made through the API (what view.capture region:\"changed\" frames).",
+   "mutates": false,
+   "name": "view.changed",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game).",
+   "mutates": false,
+   "name": "app.paths",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set shared paths for all three editors. Tiles changes apply after app.restart.",
+   "mutates": false,
+   "name": "app.setPaths",
+   "params": {
+    "properties": {
+     "config": {
+      "description": "Configuration catalogs folder",
+      "type": "string"
+     },
+     "game": {
+      "description": "Project Zomboid install folder",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Folder with tile PNG sheets (or its 1x/2x subfolder)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force.",
+   "mutates": false,
+   "name": "app.restart",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Restart even with unsaved changes (they are lost)",
+      "type": "boolean"
+     },
+     "reopen": {
+      "description": "Reopen the open documents and restore the camera after the restart (default true)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Camera of every open map: center tile (x, y), zoom scale and level.",
+   "mutates": false,
+   "name": "view.get",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Flash the area each call changed (on by default). The 'edited' event carries the same rect.",
+   "mutates": false,
+   "name": "view.highlight",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     },
+     "ms": {
+      "description": "How long the area stays marked (default 1000)",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  }
+ ]
+}

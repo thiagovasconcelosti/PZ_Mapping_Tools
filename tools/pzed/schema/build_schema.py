@@ -439,6 +439,40 @@ def build(repo=REPO, app_dir=APP_DIR):
         for md in methods:
             md["implemented"] = implemented_in(md["name"], md["editors"])
 
+    # The running app is the source of truth for params: when a method is in an
+    # app.methods list, its params replace the hand-written ones. A method that
+    # several editors expose gets the union of their properties and only the
+    # params every editor requires. Hand-written limits (minimum, enum...) stay
+    # on properties of the same name.
+    for md in methods:
+        lives = [app[e][md["name"]] for e in md["editors"]
+                 if e in app and md["name"] in app[e] and isinstance(app[e][md["name"]].get("params"), dict)]
+        if not lives:
+            continue
+        old = md.get("params") or {}
+        oldprops = old.get("properties", {})
+        props, required = {}, None
+        for live in lives:
+            lp = live["params"]
+            for k, v in lp.get("properties", {}).items():
+                merged = copy.deepcopy(v)
+                hand = oldprops.get(k)
+                if isinstance(hand, dict) and isinstance(merged, dict) and hand.get("type") == merged.get("type"):
+                    for key, val in hand.items():
+                        merged.setdefault(key, copy.deepcopy(val))
+                props.setdefault(k, merged)
+            req = set(lp.get("required", []))
+            required = req if required is None else required & req
+        params = {"type": "object", "properties": props, "required": sorted(required or [])}
+        if any(l["params"].get("additionalProperties", True) is not False for l in lives):
+            params["additionalProperties"] = True
+        else:
+            params["additionalProperties"] = False
+        md["params"] = params
+        md["mutates"] = any(bool(l.get("mutates")) for l in lives)
+        if lives[0].get("description"):
+            md["description"] = lives[0]["description"]
+
     extra = {}
     for name, eds in list((sources or {}).items()) + list(docs.items()):
         if name not in known:

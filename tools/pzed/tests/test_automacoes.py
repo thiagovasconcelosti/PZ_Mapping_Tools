@@ -176,7 +176,7 @@ def test_mock_so_implementados(env):
     with MockBridge("tilezed", port=0, all_methods=True) as mb:
         c = TcpClient("tilezed", port=mb.port)
         c.call("doc.new", {"width": 10, "height": 10})
-        assert c.call("tile.line", {"layer": "0_Floor", "points": [[0, 0], [3, 3]], "tile": ST})["count"] == 4
+        assert c.call("tile.line", {"layer": "0_Floor", "from": [0, 0], "to": [3, 3], "tile": ST})["count"] == 4
         c.close()
 
 

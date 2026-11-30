@@ -1,0 +1,1387 @@
+{
+ "methods": [
+  {
+   "description": "Authenticate the connection. Must be the first message.",
+   "mutates": false,
+   "name": "auth",
+   "params": {
+    "properties": {
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Receive event notifications on this connection.",
+   "mutates": false,
+   "name": "events.subscribe",
+   "params": {
+    "properties": {
+     "types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Check the editor answers.",
+   "mutates": false,
+   "name": "app.ping",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Editor name, version, protocol and open documents.",
+   "mutates": false,
+   "name": "app.info",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Queue state: paused, step mode, command waiting for Apply, queued requests.",
+   "mutates": false,
+   "name": "queue.status",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Hold the queue: queued requests, and the running batch between two items, wait until queue.resume.",
+   "mutates": false,
+   "name": "queue.pause",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Release a paused queue.",
+   "mutates": false,
+   "name": "queue.resume",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests.",
+   "mutates": false,
+   "name": "queue.cancel",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "In step mode, apply the command that is waiting (same as Apply in the API dock).",
+   "mutates": false,
+   "name": "queue.step",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Step mode: each command waits for Apply in the API dock (or queue.step). Off by default.",
+   "mutates": false,
+   "name": "view.stepMode",
+   "params": {
+    "properties": {
+     "enabled": {
+      "description": "Omit to just read",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every method with its JSON Schema.",
+   "mutates": false,
+   "name": "app.methods",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo stack entries of the active document.",
+   "mutates": false,
+   "name": "undo.history",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Undo steps in the active document.",
+   "mutates": false,
+   "name": "undo.undo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Redo steps in the active document.",
+   "mutates": false,
+   "name": "undo.redo",
+   "params": {
+    "properties": {
+     "steps": {
+      "description": "How many steps, default 1",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Group every following call into one undo step until undo.end.",
+   "mutates": false,
+   "name": "undo.begin",
+   "params": {
+    "properties": {
+     "label": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Close the group opened by undo.begin.",
+   "mutates": false,
+   "name": "undo.end",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run many commands in one call and one undo step.",
+   "mutates": true,
+   "name": "batch",
+   "params": {
+    "properties": {
+     "commands": {
+      "description": "[{method, params}]",
+      "items": {
+       "properties": {
+        "method": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "method"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "delayMs": {
+      "description": "Pause between commands so the user can watch",
+      "type": "integer"
+     },
+     "label": {
+      "type": "string"
+     },
+     "progress": {
+      "description": "Send progress events {id, done, total} to this connection",
+      "type": "boolean"
+     },
+     "progressEvery": {
+      "description": "Progress every N commands (default 50; also every 250 ms)",
+      "type": "integer"
+     },
+     "stopOnError": {
+      "description": "Default true. On error the whole batch is undone.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "commands"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Every menu and toolbar action by name.",
+   "mutates": false,
+   "name": "action.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Run a menu action. Actions that open a dialog are refused.",
+   "mutates": true,
+   "name": "action.trigger",
+   "params": {
+    "properties": {
+     "checked": {
+      "description": "For checkable actions",
+      "type": "boolean"
+     },
+     "name": {
+      "description": "Action objectName from action.list",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Screenshot of the view as PNG.",
+   "mutates": false,
+   "name": "view.capture",
+   "params": {
+    "properties": {
+     "h": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Save PNG here instead of returning base64",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "window": {
+      "description": "Whole editor window instead of the map view",
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open documents: worlds and the cells opened for editing.",
+   "mutates": false,
+   "name": "doc.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Switch to an open document by index (from doc.list) or world path.",
+   "mutates": false,
+   "name": "doc.activate",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create a world (grid of cells) and save it at path (.pzw).",
+   "mutates": false,
+   "name": "world.new",
+   "params": {
+    "properties": {
+     "gridFormat": {
+      "description": "legacy-300 (default) or native-256",
+      "type": "string"
+     },
+     "height": {
+      "description": "Cells down",
+      "type": "integer"
+     },
+     "overwrite": {
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Absolute .pzw path",
+      "type": "string"
+     },
+     "width": {
+      "description": "Cells across",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open a .pzw world (or switch to it if already open).",
+   "mutates": false,
+   "name": "world.open",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Save the active world, optionally to a new .pzw path. Also writes streets.xml and the Lua exports set in the world.",
+   "mutates": false,
+   "name": "world.save",
+   "params": {
+    "properties": {
+     "path": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Resize the world grid (cells). Cells cut off keep their content in undo.",
+   "mutates": true,
+   "name": "world.resize",
+   "params": {
+    "properties": {
+     "height": {
+      "type": "integer"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Active world: size, grid format, Generate Lots settings, counts, object types/groups.",
+   "mutates": false,
+   "name": "world.info",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Assign a .tmx to a cell (empty path clears it).",
+   "mutates": true,
+   "name": "cell.setMap",
+   "params": {
+    "properties": {
+     "path": {
+      "description": "Absolute .tmx path, or empty to clear",
+      "type": "string"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "One cell: map, lots, objects, properties.",
+   "mutates": false,
+   "name": "cell.info",
+   "params": {
+    "properties": {
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Cells of the world (default only those with a map, lots or objects).",
+   "mutates": false,
+   "name": "cell.list",
+   "params": {
+    "properties": {
+     "all": {
+      "description": "Include empty cells",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Open a cell for editing (its own tab).",
+   "mutates": false,
+   "name": "cell.edit",
+   "params": {
+    "properties": {
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Center the world view on a cell (or a cell view on a tile).",
+   "mutates": false,
+   "name": "view.center",
+   "params": {
+    "properties": {
+     "level": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Camera follows each edit (default on). Returns the current setting.",
+   "mutates": false,
+   "name": "view.follow",
+   "params": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Place a .tbx/.tmx as a lot in a cell at local square x,y and level.",
+   "mutates": true,
+   "name": "lot.place",
+   "params": {
+    "properties": {
+     "cell": {
+      "description": "[x,y] cell",
+      "type": "array"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "path": {
+      "description": "Absolute .tbx or .tmx",
+      "type": "string"
+     },
+     "x": {
+      "description": "Square in the cell",
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cell",
+     "path",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Move a lot inside its cell, change its level, or move it to another cell (toCell).",
+   "mutates": true,
+   "name": "lot.move",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "toCell": {
+      "description": "[x,y] destination cell",
+      "type": "array"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cell",
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a lot from a cell.",
+   "mutates": true,
+   "name": "lot.remove",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "index": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cell",
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Lots of one cell, or of the whole world.",
+   "mutates": false,
+   "name": "lot.list",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a straight road in world square coordinates (x1==x2 or y1==y2).",
+   "mutates": true,
+   "name": "road.add",
+   "params": {
+    "properties": {
+     "lines": {
+      "description": "Traffic lines name from Roads.txt",
+      "type": "string"
+     },
+     "tile": {
+      "description": "Road tile, e.g. blends_street_01_96",
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "x1": {
+      "description": "World square",
+      "type": "integer"
+     },
+     "x2": {
+      "type": "integer"
+     },
+     "y1": {
+      "type": "integer"
+     },
+     "y2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "x1",
+     "y1",
+     "x2",
+     "y2"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a road's ends, width, tile or traffic lines.",
+   "mutates": true,
+   "name": "road.edit",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "lines": {
+      "description": "Traffic lines name from Roads.txt",
+      "type": "string"
+     },
+     "tile": {
+      "description": "Road tile, e.g. blends_street_01_96",
+      "type": "string"
+     },
+     "width": {
+      "type": "integer"
+     },
+     "x1": {
+      "description": "World square",
+      "type": "integer"
+     },
+     "x2": {
+      "type": "integer"
+     },
+     "y1": {
+      "type": "integer"
+     },
+     "y2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove a road.",
+   "mutates": true,
+   "name": "road.remove",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Roads of the world, plus the road tiles and traffic lines from Roads.txt.",
+   "mutates": false,
+   "name": "road.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a world object (zone) to a cell: type/group, rect or points, level, properties.",
+   "mutates": true,
+   "name": "zone.add",
+   "params": {
+    "properties": {
+     "cell": {
+      "description": "[x,y] cell",
+      "type": "array"
+     },
+     "createType": {
+      "description": "Add the object type if the world lacks it",
+      "type": "boolean"
+     },
+     "geometry": {
+      "description": "rect (default), polygon, polyline or point",
+      "type": "string"
+     },
+     "group": {
+      "description": "Object group (default: the type's group)",
+      "type": "string"
+     },
+     "h": {
+      "type": "number"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "lineWidth": {
+      "description": "Polyline width",
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "points": {
+      "description": "[[x,y],...] for polygon/polyline",
+      "type": "array"
+     },
+     "properties": {
+      "description": "{name: value}; missing definitions are added",
+      "type": "object"
+     },
+     "type": {
+      "description": "Object type, e.g. TownZone, Forest, Nav, Vegitation",
+      "type": "string"
+     },
+     "w": {
+      "type": "number"
+     },
+     "x": {
+      "description": "Square in the cell",
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cell",
+     "type"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Change a world object: type, group, name, rect or points, level, properties.",
+   "mutates": true,
+   "name": "zone.edit",
+   "params": {
+    "properties": {
+     "cell": {
+      "description": "[x,y] cell",
+      "type": "array"
+     },
+     "createType": {
+      "description": "Add the object type if the world lacks it",
+      "type": "boolean"
+     },
+     "geometry": {
+      "description": "rect (default), polygon, polyline or point",
+      "type": "string"
+     },
+     "group": {
+      "description": "Object group (default: the type's group)",
+      "type": "string"
+     },
+     "h": {
+      "type": "number"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "lineWidth": {
+      "description": "Polyline width",
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "points": {
+      "description": "[[x,y],...] for polygon/polyline",
+      "type": "array"
+     },
+     "properties": {
+      "description": "{name: value}; null removes the property",
+      "type": "object"
+     },
+     "type": {
+      "description": "Object type, e.g. TownZone, Forest, Nav, Vegitation",
+      "type": "string"
+     },
+     "w": {
+      "type": "number"
+     },
+     "x": {
+      "description": "Square in the cell",
+      "type": "number"
+     },
+     "y": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "cell",
+     "index"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Remove world objects from a cell (index or indices).",
+   "mutates": true,
+   "name": "zone.remove",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "indices": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "cell"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "World objects of one cell or all cells, filtered by type, group or level.",
+   "mutates": false,
+   "name": "zone.list",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "group": {
+      "type": "string"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Add a player spawn point (SpawnPoint object, 1x1) with professions.",
+   "mutates": true,
+   "name": "spawn.add",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "level": {
+      "type": "integer"
+     },
+     "professions": {
+      "description": "Profession ids, default unemployed",
+      "type": "array"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cell",
+     "x",
+     "y"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Street names (streets.xml, saved with world.save): add a named polyline, rename/reshape one (index or oldName), or remove it.",
+   "mutates": true,
+   "name": "street.name",
+   "params": {
+    "properties": {
+     "index": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "oldName": {
+      "type": "string"
+     },
+     "points": {
+      "description": "[[x,y],...] game world squares (with world origin)",
+      "type": "array"
+     },
+     "remove": {
+      "type": "boolean"
+     },
+     "width": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Street names of the active world.",
+   "mutates": false,
+   "name": "street.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "World BMP images (BMP To TMX sources): file, cells covered, vegetation image.",
+   "mutates": false,
+   "name": "bmp.list",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Paint pixels of the world BMP covering a cell (rect and/or points, cell squares) with a color or a Rules.txt type (label, alias or tile). Undoable.",
+   "mutates": true,
+   "name": "bmp.paint",
+   "params": {
+    "properties": {
+     "cell": {
+      "type": "array"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": "string"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "layer": {
+      "description": "ground (default) or vegetation; with type it comes from the rule",
+      "type": "string"
+     },
+     "points": {
+      "description": "[[x,y],...]",
+      "type": "array"
+     },
+     "type": {
+      "description": "Rules.txt label, alias or tile name",
+      "type": "string"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cell"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Tiles From -> To in the TMX of every cell (or the listed cells): from/to/layers, or a FromTo rulesFile. Rewrites the .tmx files; undo restores them.",
+   "mutates": true,
+   "name": "tiles.replace",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "\"all\" (default) or [[x,y],...]",
+      "type": "array"
+     },
+     "from": {
+      "description": "Tile names to replace",
+      "type": "array"
+     },
+     "layers": {
+      "description": "Layer names, default every tile layer",
+      "type": "array"
+     },
+     "rulesFile": {
+      "description": "FromTo .txt file instead of from/to",
+      "type": "string"
+     },
+     "seed": {
+      "type": "integer"
+     },
+     "to": {
+      "description": "Replacement tiles (random pick)",
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Generate Lots (.lotheader/.lotpack/chunkdata) with no dialog. Settings changes are one undo step. Returns the files written, failures and summary.",
+   "mutates": true,
+   "name": "lots.generate",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "\"all\" (default) or [[x,y],...]",
+      "type": "array"
+     },
+     "createSpawnMap": {
+      "description": "Write a blank (black) spawn map if the file is missing",
+      "type": "boolean"
+     },
+     "exportTextSources": {
+      "type": "boolean"
+     },
+     "fillHoles": {
+      "description": "report (default), nearest or tile",
+      "type": "string"
+     },
+     "holeFillTile": {
+      "type": "string"
+     },
+     "outDir": {
+      "description": "Lots folder (default: the world's setting)",
+      "type": "string"
+     },
+     "preservePlacedTrees": {
+      "type": "boolean"
+     },
+     "threads": {
+      "type": "integer"
+     },
+     "tileDefFolder": {
+      "description": "Folder with newtiledefinitions.tiles (default: game folder)",
+      "type": "string"
+     },
+     "timeoutSec": {
+      "description": "Default 3600",
+      "type": "integer"
+     },
+     "worldOrigin": {
+      "description": "[x,y] game cell of world cell 0,0",
+      "type": "array"
+     },
+     "zombieSpawnMap": {
+      "description": "Zombie spawn map image",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Export Complete Mod (8x8): mod folder, mod.info, map.info, lots and fishing zones, no dialog.",
+   "mutates": true,
+   "name": "mod.export",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "\"all\" (default) or [[x,y],...]",
+      "type": "array"
+     },
+     "create42": {
+      "description": "Also write 42.0/ metadata (default true)",
+      "type": "boolean"
+     },
+     "createSpawnMap": {
+      "description": "Write a blank (black) spawn map if the file is missing",
+      "type": "boolean"
+     },
+     "exportTextSources": {
+      "type": "boolean"
+     },
+     "fillHoles": {
+      "description": "report (default), nearest or tile",
+      "type": "string"
+     },
+     "holeFillTile": {
+      "type": "string"
+     },
+     "mapName": {
+      "description": "Map folder name under media/maps",
+      "type": "string"
+     },
+     "modId": {
+      "type": "string"
+     },
+     "modName": {
+      "description": "Default: modId",
+      "type": "string"
+     },
+     "modsRoot": {
+      "description": "Folder that receives the mod folder (e.g. Zomboid/mods)",
+      "type": "string"
+     },
+     "poster": {
+      "description": "poster.png to copy",
+      "type": "string"
+     },
+     "preservePlacedTrees": {
+      "type": "boolean"
+     },
+     "threads": {
+      "type": "integer"
+     },
+     "tileDefFolder": {
+      "description": "Folder with newtiledefinitions.tiles (default: game folder)",
+      "type": "string"
+     },
+     "timeoutSec": {
+      "description": "Default 3600",
+      "type": "integer"
+     },
+     "worldOrigin": {
+      "description": "[x,y] game cell of world cell 0,0",
+      "type": "array"
+     },
+     "zombieSpawnMap": {
+      "description": "Zombie spawn map image",
+      "type": "string"
+     }
+    },
+    "required": [
+     "modsRoot",
+     "modId",
+     "mapName"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "InGameMap: Generate Building/Tree/Water/Road features for all or some cells (one undo step).",
+   "mutates": true,
+   "name": "worldmap.generate",
+   "params": {
+    "properties": {
+     "cells": {
+      "description": "\"all\" (default) or [[x,y],...]",
+      "type": "array"
+     },
+     "features": {
+      "description": "building, tree, water, road (default all)",
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Write Worldmap (worldmap.xml + .bin, non-forest features) and optionally Worldmap-Forest into outDir.",
+   "mutates": false,
+   "name": "worldmap.write",
+   "params": {
+    "properties": {
+     "forest": {
+      "description": "Also write worldmap-forest.xml, forest.png and pyramid (default false)",
+      "type": "boolean"
+     },
+     "outDir": {
+      "type": "string"
+     },
+     "worldmap": {
+      "description": "Default true",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "outDir"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Create World Image (PNG of the game map) from generated lots and MapToPNG.txt.",
+   "mutates": false,
+   "name": "world.createImage",
+   "params": {
+    "properties": {
+     "cellSize": {
+      "description": "256 (default) or 300",
+      "type": "integer"
+     },
+     "lotsDir": {
+      "description": "Default: the world's lots folder",
+      "type": "string"
+     },
+     "path": {
+      "description": "Output .png",
+      "type": "string"
+     },
+     "rulesFile": {
+      "description": "MapToPNG.txt (default: the app's)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Buildings To PNG: image of the world with buildings, water, trees, zones, BMP images.",
+   "mutates": false,
+   "name": "buildings.toPng",
+   "params": {
+    "properties": {
+     "bmpImages": {
+      "type": "boolean"
+     },
+     "buildings": {
+      "description": "Default true",
+      "type": "boolean"
+     },
+     "color": {
+      "description": "Building color #rrggbb",
+      "type": "string"
+     },
+     "onlyTrees": {
+      "type": "boolean"
+     },
+     "path": {
+      "description": "Output .png",
+      "type": "string"
+     },
+     "trees": {
+      "type": "boolean"
+     },
+     "water": {
+      "type": "boolean"
+     },
+     "zones": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Zones To PNG: image of the world's zones of the chosen types, each in its color.",
+   "mutates": false,
+   "name": "zones.toPng",
+   "params": {
+    "properties": {
+     "background": {
+      "description": "#rrggbb or transparent",
+      "type": "string"
+     },
+     "colors": {
+      "description": "{type: #rrggbb}",
+      "type": "object"
+     },
+     "path": {
+      "description": "Output .png",
+      "type": "string"
+     },
+     "types": {
+      "description": "Object types (default all)",
+      "type": "array"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "description": "Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game).",
+   "mutates": false,
+   "name": "app.paths",
+   "params": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "description": "Set shared paths for all three editors. Tiles/config changes apply after app.restart.",
+   "mutates": false,
+   "name": "app.setPaths",
+   "params": {
+    "properties": {
+     "config": {
+      "description": "Configuration catalogs folder",
+      "type": "string"
+     },
+     "game": {
+      "description": "Project Zomboid install folder",
+      "type": "string"
+     },
+     "tiles": {
+      "description": "Folder with tile PNG sheets (or its 1x/2x subfolder)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "description": "Restart WorldEd (same executable), reopening the saved worlds. Refuses with unsaved changes unless force.",
+   "mutates": false,
+   "name": "app.restart",
+   "params": {
+    "properties": {
+     "force": {
+      "description": "Restart even with unsaved changes (they are lost)",
+      "type": "boolean"
+     },
+     "reopen": {
+      "description": "Reopen the saved worlds after the restart (default true)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  }
+ ]
+}
