@@ -5923,3 +5923,21 @@ void MainWindow::updateZoom()
         mZoomComboBox->setEnabled(false);
     }
 }
+
+#include "worldedbridgeexports.h"
+
+namespace WorldEdBridgeExports {
+
+bool writeInGameMapFiles(World *world, const QString &xmlFileName,
+                         InGameMapFeatureScope scope, QString *error)
+{
+    return writeInGameMapFilePair(world, xmlFileName, error, scope);
+}
+
+bool writeInGameMapForest(World *world, const QString &outputDirectory,
+                          QStringList *writtenFiles, QString *error)
+{
+    return writeInGameMapForestBundle(world, outputDirectory, writtenFiles, error);
+}
+
+} // namespace WorldEdBridgeExports

@@ -39,6 +39,7 @@
 #include "tilesetmanager.h"
 #include "toolmanager.h"
 #include "world.h"
+#include "worldedbridge.h"
 #include "worlddocument.h"
 
 using namespace Tiled;
@@ -185,6 +186,7 @@ int main(int argc, char *argv[])
 
     MainWindow w;
     w.show();
+    startWorldEdBridge(&w);
     w.readSettings();
 
     if (!rebuildTilesetCatalogPath.isEmpty() && !w.InitConfigFiles())
