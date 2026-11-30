@@ -1,4 +1,6 @@
 #include "tilezedbridge.h"
+#include "tilezedbridgeutil.h"
+#include "tilezedground.h"
 
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
@@ -50,11 +52,16 @@ using namespace PzBridge;
 
 namespace {
 
-QString L(const char *s) { return QString::fromLatin1(s); }
-
 MainWindow *gWindow = nullptr;
 
 DocumentManager *docs() { return DocumentManager::instance(); }
+
+} // namespace
+
+namespace PzBridge {
+namespace TileZedUtil {
+
+QString L(const char *s) { return QString::fromLatin1(s); }
 
 MapDocument *requireDoc()
 {
@@ -81,6 +88,13 @@ QString luaQuote(const QString &s)
     out += QLatin1Char('"');
     return out;
 }
+
+} // namespace TileZedUtil
+} // namespace PzBridge
+
+using namespace PzBridge::TileZedUtil;
+
+namespace {
 
 // Runs closing any dialog the call opens, so the bridge never waits on a click.
 template <typename F>
@@ -127,11 +141,10 @@ static const char *Prelude =
         "  if not layer:setTileByName(x, y, name) then error('tile not found or out of bounds: ' .. name) end\n"
         "end\n";
 
-struct LuaRun
-{
-    QStringList output;
-    QJsonValue result;
-};
+} // namespace
+
+namespace PzBridge {
+namespace TileZedUtil {
 
 LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &undoText)
 {
@@ -181,6 +194,11 @@ LuaRun runLua(MapDocument *doc, const QString &code, bool apply, const QString &
     return run;
 }
 
+} // namespace TileZedUtil
+} // namespace PzBridge
+
+namespace {
+
 QJsonObject docInfo(MapDocument *doc)
 {
     QJsonObject o;
@@ -200,6 +218,11 @@ QJsonObject ok()
     return r;
 }
 
+} // namespace
+
+namespace PzBridge {
+namespace TileZedUtil {
+
 QJsonObject props(std::initializer_list<std::pair<const char *, QJsonObject>> list)
 {
     QJsonObject o;
@@ -216,7 +239,7 @@ QStringList req(std::initializer_list<const char *> list)
     return r;
 }
 
-QJsonObject T(const char *type, const char *description = nullptr)
+QJsonObject T(const char *type, const char *description)
 {
     return schemaType(type, description ? L(description) : QString());
 }
@@ -238,6 +261,11 @@ QJsonValue dryRunResult(const QString &what)
     r.insert(L("would"), what);
     return r;
 }
+
+} // namespace TileZedUtil
+} // namespace PzBridge
+
+namespace {
 
 bool gFollowEdits = true;
 
@@ -285,6 +313,11 @@ void centerOn(MapDocument *doc, int x, int y)
     docs()->centerViewOn(x, y);
 }
 
+} // namespace
+
+namespace PzBridge {
+namespace TileZedUtil {
+
 // Keeps the camera on what a remote client just changed, so a person
 // watching sees the map being built.
 void followEdit(MapDocument *doc, int x, int y)
@@ -294,6 +327,11 @@ void followEdit(MapDocument *doc, int x, int y)
     centerOn(doc, x, y);
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
 }
+
+} // namespace TileZedUtil
+} // namespace PzBridge
+
+namespace {
 
 QImage captureView(const QJsonObject &p)
 {
@@ -1002,6 +1040,8 @@ void registerMethods(Server *s)
             r.insert(L("result"), run.result);
         return r;
     });
+
+    registerGroundMethods(s);
 }
 
 } // namespace
