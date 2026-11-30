@@ -37,7 +37,7 @@ class RpcError(Exception):
 def E(name, msg, data=None):
     codes = {"invalid_params": -32602, "method_not_found": -32601, "unauthorized": -32000,
              "no_document": -32001, "not_found": -32002, "out_of_bounds": -32003, "busy": -32004,
-             "script_error": -32005, "paused": -32006, "internal": -32010}
+             "script_error": -32005, "paused": -32006, "cancelled": -32007, "internal": -32010}
     return RpcError(codes[name], msg, data)
 
 
@@ -115,13 +115,92 @@ class Doc:
 
 # ---------- Editor falso ----------
 
+COMMON_PARAMS = {"label", "dryRun", "capture", "doc", "editor", "progress", "progressEvery"}
+
+
+def infer_rect(params, result=None):
+    """Mesma regra do servidor: área mudada a partir dos params (x/y/w/h, rects, points...)."""
+    res = result if isinstance(result, dict) else {}
+
+    def rect_of(v):
+        if isinstance(v, dict) and isinstance(v.get("x"), (int, float)) and isinstance(v.get("y"), (int, float)):
+            return [int(v["x"]), int(v["y"]), max(1, int(v.get("w", v.get("width", 1)))),
+                    max(1, int(v.get("h", v.get("height", 1))))]
+        if isinstance(v, list) and len(v) >= 2 and all(isinstance(a, (int, float)) for a in v[:2]):
+            if len(v) >= 4 and all(isinstance(a, (int, float)) for a in v[2:4]):
+                return [int(v[0]), int(v[1]), max(1, int(v[2])), max(1, int(v[3]))]
+            return [int(v[0]), int(v[1]), 1, 1]
+        return None
+
+    def unite(rs):
+        rs = [r for r in rs if r]
+        if not rs:
+            return None
+        x0, y0 = min(r[0] for r in rs), min(r[1] for r in rs)
+        x1, y1 = max(r[0] + r[2] for r in rs), max(r[1] + r[3] for r in rs)
+        return [x0, y0, x1 - x0, y1 - y0]
+
+    for k in ("changed", "bounds"):
+        r = rect_of(res.get(k))
+        if r:
+            return r
+    if all(isinstance(params.get(k), (int, float)) for k in ("x1", "y1", "x2", "y2")):
+        x0, x1 = sorted((params["x1"], params["x2"]))
+        y0, y1 = sorted((params["y1"], params["y2"]))
+        return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]
+    if isinstance(params.get("x"), (int, float)) and isinstance(params.get("y"), (int, float)):
+        return [params["x"], params["y"], max(1, params.get("w", 1)), max(1, params.get("h", 1))]
+    for k in ("rect", "region"):
+        r = rect_of(params.get(k))
+        if r:
+            return r
+    for k in ("rects", "points", "path", "cells", "polygon", "tiles"):
+        if isinstance(params.get(k), list):
+            r = unite([rect_of(v) for v in params[k]])
+            if r:
+                return r
+    return None
+
+
+def infer_level(params):
+    if isinstance(params.get("level"), int):
+        return params["level"]
+    layer = params.get("layer")
+    if isinstance(layer, str) and "_" in layer and layer.split("_", 1)[0].lstrip("-").isdigit():
+        return int(layer.split("_", 1)[0])
+    return 0
+
+
 class MockEditor:
-    def __init__(self, editor, schema, delay=0.0):
+    def __init__(self, editor, schema, delay=0.0, all_methods=False):
         self.editor, self.schema, self.delay = editor, schema, delay
+        self.all_methods = all_methods
         self.docs, self.active = {}, None
         self.lock = threading.RLock()
         self.subscribers = []  # (handler, types)
         self.log = []          # (method, params) aceitos
+        self.busy_next = 0     # testes: as próximas N chamadas respondem busy (retryable)
+        self.paused = False
+        self.step_mode = False
+        self.last_edited = None
+        self._edit = None
+        self.conn = None
+
+    def has(self, method):
+        md = self.schema.get(self.editor, method)
+        return md is not None and (self.all_methods or self.schema.is_implemented(self.editor, method))
+
+    def not_found(self, method):
+        others = self.schema.editors_for(method)
+        hint = [n for n in self.schema.suggest(method, self.editor) if self.has(n)]
+        md = self.schema.get(self.editor, method)
+        if md is not None:
+            msg = f"{method} ainda não está implementado no {self.editor} (o mock aceita com --all)"
+        else:
+            msg = f"{method} não existe no {self.editor}" + (f" (use {', '.join(others)})" if others else "")
+        if hint:
+            msg += f" (quis dizer '{hint[0]}'?)"
+        return E("method_not_found", msg, {"didYouMean": hint})
 
     # ----- infra -----
     def doc(self, params):
@@ -136,16 +215,23 @@ class MockEditor:
             if not types or etype in types:
                 h.notify(msg)
 
-    def handle(self, method, params):
+    def handle(self, method, params, conn=None):
         """Executa 1 pedido (já autenticado). Retorna result ou levanta RpcError."""
         with self.lock:
+            self._edit = None
+            self.conn = conn
             if self.delay:
                 time.sleep(self.delay)
+            if self.busy_next > 0 and method not in ("app.ping",) and not method.startswith("queue."):
+                self.busy_next -= 1
+                raise E("busy", "o editor está com uma janela aberta; tente de novo",
+                        {"retryable": True, "reason": "dialog"})
+            if not self.has(method):
+                raise self.not_found(method)
             md = self.schema.get(self.editor, method)
-            if md is None:
-                others = self.schema.editors_for(method)
-                raise E("method_not_found", f"{method} não existe no {self.editor}"
-                        + (f" (use {', '.join(others)})" if others else ""))
+            if method == "batch" and params.get("dryRun"):
+                self.doc(params)
+                return self.batch_dry_run(params)
             errs = self.schema.validate(self.editor, method, params)
             if errs:
                 raise E("invalid_params", errs[0], {"errors": errs})
@@ -165,6 +251,11 @@ class MockEditor:
                     raise
                 d.end()
                 self.log.append((method, params))
+                self._note_edit(params, res)
+                if self._edit:
+                    x, y, w, h, lv = self._edit
+                    self.last_edited = {"x": x, "y": y, "w": w, "h": h, "level": lv}
+                    self.emit("edited", rect={"x": x, "y": y, "w": w, "h": h}, level=lv, method=method)
                 self.emit("doc.changed", source="bridge", doc=d.path, undoIndex=len(d.undo))
                 cap = params.get("capture")
                 if cap:
@@ -174,6 +265,58 @@ class MockEditor:
             res = fn(params) if fn else self.generic(md, params)
             self.log.append((method, params))
             return res
+
+    def _note_edit(self, params, result):
+        r = infer_rect(params, result)
+        if not r:
+            return
+        lv = infer_level(params)
+        if self._edit:
+            x0, y0 = min(self._edit[0], r[0]), min(self._edit[1], r[1])
+            x1 = max(self._edit[0] + self._edit[2], r[0] + r[2])
+            y1 = max(self._edit[1] + self._edit[3], r[1] + r[3])
+            self._edit = (x0, y0, x1 - x0, y1 - y0, lv)
+        else:
+            self._edit = (r[0], r[1], r[2], r[3], lv)
+
+    def batch_dry_run(self, p):
+        """Valida cada item como o app: método existe, params obrigatórios e tipos; com "quis dizer"."""
+        problems, warnings, results = [], [], []
+        for i, c in enumerate(p.get("commands", [])):
+            m = c.get("method", "") if isinstance(c, dict) else ""
+            cp = dict(c.get("params") or {}) if isinstance(c, dict) else {}
+            if m == "batch" or m.startswith("undo."):
+                problems.append({"index": i, "method": m, "code": -32602,
+                                 "message": f"'{m}' não é permitido dentro de batch"})
+                results.append({"error": problems[-1]})
+                continue
+            if not self.has(m):
+                e = self.not_found(m)
+                problems.append({"index": i, "method": m, "code": e.code, "message": e.message,
+                                 "didYouMean": e.data["didYouMean"]})
+                results.append({"error": problems[-1]})
+                continue
+            md = self.schema.get(self.editor, m)
+            props = md["params"].get("properties", {})
+            for k in cp:
+                if k not in props and k not in COMMON_PARAMS:
+                    near = [q for q in props if _near(k, q)]
+                    warnings.append({"index": i, "method": m, "param": k, "didYouMean": near,
+                                     "message": f"{m}: parâmetro desconhecido '{k}'"
+                                     + (f" (quis dizer '{near[0]}'?)" if near else "")})
+            cp = {k: v for k, v in cp.items() if k in props or k in COMMON_PARAMS}
+            errs = self.schema.validate(self.editor, m, cp)
+            if errs:
+                for e in errs:
+                    problems.append({"index": i, "method": m, "code": -32602, "message": e})
+                results.append({"error": problems[-1]})
+                continue
+            results.append({"dryRun": True, "would": m})
+        out = {"dryRun": True, "ok": not problems, "count": len(p.get("commands", [])),
+               "results": results, "problems": problems}
+        if warnings:
+            out["warnings"] = warnings
+        return out
 
     def generic(self, md, params):
         """BuildingEd/WorldEd: guarda o comando como objeto e devolve id se o result pedir."""
@@ -201,11 +344,47 @@ class MockEditor:
         return {"pong": True, "t": int(time.time() * 1000)}
 
     def m_app_info(self, p):
-        return {"editor": self.editor, "version": f"mock {__version__}", "protocol": PROTOCOL,
-                "docs": list(self.docs), "activeDoc": self.active, "mock": True}
+        r = {"editor": self.editor, "version": f"mock {__version__}", "protocol": PROTOCOL,
+             "docs": list(self.docs), "activeDoc": self.active, "mock": True,
+             "paused": self.paused, "stepMode": self.step_mode, "queued": 0}
+        if self.last_edited:
+            r["lastEdited"] = self.last_edited
+        return r
 
     def m_app_methods(self, p):
-        return {"methods": [m for m in self.schema.methods if self.editor in m["editors"]]}
+        return {"methods": [m for m in self.schema.methods if self.editor in m["editors"] and self.has(m["name"])]}
+
+    def _queue(self):
+        return {"paused": self.paused, "stepMode": self.step_mode, "waitingStep": False, "queued": 0,
+                "executing": False}
+
+    def m_queue_status(self, p):
+        return self._queue()
+
+    def m_queue_pause(self, p):
+        self.paused = not p.get("dryRun") or self.paused
+        return self._queue()
+
+    def m_queue_resume(self, p):
+        self.paused = self.paused and bool(p.get("dryRun"))
+        return self._queue()
+
+    def m_queue_cancel(self, p):
+        return {"running": False, "dropped": 0}
+
+    def m_queue_step(self, p):
+        return {"approved": False}
+
+    def m_view_stepMode(self, p):
+        if "enabled" in p and not p.get("dryRun"):
+            self.step_mode = bool(p["enabled"])
+        return {"enabled": self.step_mode}
+
+    def m_view_get(self, p):
+        docs = [{"path": k, "x": 0, "y": 0, "scale": 1.0, "level": 0, "active": k == self.active} for k in self.docs]
+        r = dict(next((d for d in docs if d["active"]), {}))
+        r["docs"] = docs
+        return r
 
     def m_doc_list(self, p):
         return {"docs": [{"path": k, "type": self.editor, "modified": d.modified, "active": k == self.active}
@@ -256,7 +435,13 @@ class MockEditor:
     def m_doc_save(self, p):
         d = self.doc(p)
         path = p.get("path") or d.path
-        if p.get("path") and path.endswith(".mockjson"):
+        if path != d.path:  # como o app: salvar com outro caminho muda o arquivo do documento
+            self.docs.pop(d.path, None)
+            if self.active == d.path:
+                self.active = path
+            d.path = path
+            self.docs[path] = d
+        if p.get("path"):
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(_pack(d.state), f)
@@ -321,10 +506,17 @@ class MockEditor:
             cp = dict(c.get("params", {}))
             if p.get("doc") and "doc" not in cp:
                 cp["doc"] = p["doc"]
+            if not self.has(c["method"]):
+                e = self.not_found(c["method"])
+                raise RpcError(e.code, f"batch parou no comando {i} ({c['method']}): {e.message}",
+                               {"failedAt": i, "results": results})
             md = self.schema.get(self.editor, c["method"])
             fn = getattr(self, "m_" + c["method"].replace(".", "_"), None)
             try:
-                results.append(fn(cp) if fn else self.generic(md, cp))
+                res = fn(cp) if fn else self.generic(md, cp)
+                results.append(res)
+                if md["mutates"]:
+                    self._note_edit(cp, res)
             except RpcError as e:
                 results.append({"error": {"code": e.code, "message": e.message}})
                 if failed is None:
@@ -332,10 +524,24 @@ class MockEditor:
                 if stop:
                     raise RpcError(e.code, f"batch parou no comando {i} ({c['method']}): {e.message}",
                                    {"failedAt": i, "results": results})
+            done, total = i + 1, len(p["commands"])
+            every = p.get("progressEvery", 50)
+            if total > every and (done % every == 0 or done == total):
+                self.progress(done, total, p.get("progress"))
         out = {"results": results}
         if failed is not None:
             out["failedAt"] = failed
         return out
+
+    def progress(self, done, total, to_requester):
+        msg = {"type": "progress", "id": getattr(self.conn, "current_id", None), "done": done, "total": total}
+        sent = set()
+        for h, types in list(self.subscribers):
+            if not types or "progress" in types:
+                h.notify(msg)
+                sent.add(id(h))
+        if to_requester and self.conn is not None and id(self.conn) not in sent:
+            self.conn.notify(msg)
 
     def m_action_list(self, p):
         return {"actions": [{"name": n, "text": n[6:], "checkable": False, "checked": False,
@@ -358,7 +564,14 @@ class MockEditor:
         d = self.doc(p)
         st = d.state
         if self.editor == "tilezed":
-            r = p.get("region") or {"x": 0, "y": 0, "w": st["width"], "h": st["height"]}
+            r = p.get("region")
+            if not isinstance(r, dict) and "x" in p and "y" in p:
+                r = {"x": p["x"], "y": p["y"], "w": p.get("w", 1), "h": p.get("h", 1)}
+            if not isinstance(r, dict):
+                r = {"x": 0, "y": 0, "w": st["width"], "h": st["height"]}
+            r = {"x": max(0, r["x"]), "y": max(0, r["y"]),
+                 "w": max(1, min(r["w"], st["width"] - max(0, r["x"]))),
+                 "h": max(1, min(r["h"], st["height"] - max(0, r["y"])))}
             lv = p.get("level", 0)
             s = max(1, int(p.get("scale", 4)))
             layers = [L for L in st["layers"] if L["level"] == lv and L["type"] == "tile" and L["visible"]]
@@ -534,6 +747,11 @@ class MockEditor:
         return {"output": ["(mock) Lua não é executado no servidor falso"]}
 
 
+def _near(a, b):
+    from .schema import edit_distance
+    return edit_distance(a.lower(), b.lower()) <= max(1, len(a) // 3)
+
+
 def _pack(st):
     st = copy.deepcopy(st)
     for L in st.get("layers", []):
@@ -590,6 +808,10 @@ def respond(ed, req, conn=None):
     if not isinstance(req, dict) or req.get("jsonrpc") != "2.0" or not isinstance(req.get("method"), str):
         return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "pedido JSON-RPC inválido"}}
     method, params = req["method"], req.get("params") or {}
+    t0 = time.perf_counter()
+    if conn is not None:
+        conn.current_id = rid
+    extra = {}
     try:
         if method == "auth":
             if conn is None:
@@ -609,15 +831,21 @@ def respond(ed, req, conn=None):
             ed.subscribers.append((conn, set(params.get("types") or [])))
             result = {"ok": True}
         else:
-            result = ed.handle(method, params)
+            result = ed.handle(method, params, conn)
+            if ed._edit and not params.get("dryRun"):
+                x, y, w, h, lv = ed._edit
+                extra["edited"] = {"x": x, "y": y, "w": w, "h": h, "level": lv}
     except RpcError as e:
         err = {"code": e.code, "message": e.message}
         if e.data is not None:
             err["data"] = e.data
-        return {"jsonrpc": "2.0", "id": rid, "error": err} if "id" in req else None
+        ms = int((time.perf_counter() - t0) * 1000)
+        return {"jsonrpc": "2.0", "id": rid, "error": err, "ms": ms} if "id" in req else None
     except Exception as e:  # bug do mock
-        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32010, "message": f"{type(e).__name__}: {e}"}}
-    return {"jsonrpc": "2.0", "id": rid, "result": result} if "id" in req else None
+        return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32010, "message": f"{type(e).__name__}: {e}"},
+                "ms": int((time.perf_counter() - t0) * 1000)}
+    ms = int((time.perf_counter() - t0) * 1000)
+    return {"jsonrpc": "2.0", "id": rid, "result": result, "ms": ms, **extra} if "id" in req else None
 
 
 class _Server(socketserver.ThreadingTCPServer):
@@ -706,10 +934,10 @@ class MockBridge:
     """Sobe 1 editor falso (TCP + inbox opcional). Use em testes: with MockBridge(...) as mb: ..."""
 
     def __init__(self, editor="tilezed", port=None, home=None, inbox_root=None, schema=None,
-                 write_discovery=True, delay=0.0):
+                 write_discovery=True, delay=0.0, all_methods=False):
         self.home = home or bridge_home()
         self.token = ensure_token(self.home)
-        self.ed = MockEditor(editor, schema or Schema.load(), delay)
+        self.ed = MockEditor(editor, schema or Schema.load(), delay, all_methods)
         self.server = _Server(("127.0.0.1", PORTS[editor] if port is None else port), _Handler)
         self.server.editor, self.server.token = self.ed, self.token
         self.port = self.server.server_address[1]
@@ -752,9 +980,11 @@ def main(argv=None):
     ap.add_argument("--port", type=int, help="porta (0 = livre). Padrão 47801/2/3")
     ap.add_argument("--inbox", nargs="?", const=work_dir(), help="liga a inbox (raiz com pzed_inbox/)")
     ap.add_argument("--delay", type=float, default=0.0, help="atraso por comando (s), simula o app")
+    ap.add_argument("--all", action="store_true",
+                    help="aceita todos os métodos do schema (padrão: só os que o app já implementa)")
     a = ap.parse_args(argv)
     eds = EDITORS if a.editor == "all" else (a.editor,)
-    bridges = [MockBridge(e, port=a.port, inbox_root=a.inbox, delay=a.delay).start() for e in eds]
+    bridges = [MockBridge(e, port=a.port, inbox_root=a.inbox, delay=a.delay, all_methods=a.all).start() for e in eds]
     for b in bridges:
         print(f"mock {b.ed.editor}: 127.0.0.1:{b.port}" + (f"  inbox {b.watcher.inbox}" if b.watcher else ""))
     print(f"token: {bridges[0].home}{os.sep}token   (Ctrl+C para sair)")

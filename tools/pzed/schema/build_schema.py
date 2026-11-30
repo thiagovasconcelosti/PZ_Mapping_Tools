@@ -4,10 +4,14 @@ Rodar:  python tools/pzed/schema/build_schema.py
 O JSON gerado é o mesmo formato de `app.methods` (protocolo 0.1):
   {"protocol", "errors", "methods": [{name, editors, mutates, phase, description, params, result}]}
 """
+import copy
+import glob
 import json
 import os
+import re
+import sys
 
-PROTOCOL = "0.1"
+PROTOCOL = "0.2"
 
 # ---------- tipos reutilizáveis ----------
 INT = {"type": "integer"}
@@ -54,7 +58,7 @@ ERRORS = {
     "-32700": "parse_error", "-32600": "invalid_request", "-32601": "method_not_found",
     "-32602": "invalid_params", "-32000": "unauthorized", "-32001": "no_document",
     "-32002": "not_found", "-32003": "out_of_bounds", "-32004": "busy",
-    "-32005": "script_error", "-32006": "paused", "-32010": "internal",
+    "-32005": "script_error", "-32006": "paused", "-32007": "cancelled", "-32010": "internal",
 }
 
 # Params comuns de métodos que alteram (adicionados automaticamente).
@@ -67,6 +71,9 @@ COMMON_MUTATING = {
 COMMON_ALL = {"doc": {"type": "string", "description": "Caminho do documento alvo. Padrão: ativo"}}
 
 METHODS = []
+
+EVENT_TYPES = ["doc.changed", "doc.saved", "doc.opened", "error", "edited", "progress", "selection.changed",
+               "step.waiting", "step.mode", "queue.waiting", "queue.cancelled", "session.restored"]
 
 
 def m(name, editors, desc, props=None, required=(), result=None, mutates=False, phase=1, extra=None):
@@ -117,6 +124,9 @@ m("batch", ALL, "Lista de comandos numa chamada = 1 passo de undo.",
       "type": "object", "required": ["method"], "additionalProperties": False,
       "properties": {"method": STR, "params": {"type": "object"}}}},
    "stopOnError": BOOL,
+   "delayMs": {"type": "integer", "minimum": 0, "maximum": 5000, "description": "Pausa entre comandos (para ver)"},
+   "progress": {"type": "boolean", "description": "Manda eventos progress {id, done, total} nesta conexão"},
+   "progressEvery": {"type": "integer", "minimum": 1, "description": "Progresso a cada N comandos (padrão 50; e a cada 250 ms)"},
    "editor": {"type": "string", "enum": ALL, "description": "Só para roteamento (CLI/inbox); o app ignora"}},
   ["commands"], obj(results={"type": "array"}, failedAt=INT), mutates=True)
 m("action.list", ALL, "Ações do menu por nome.", result=obj(actions={"type": "array"}))
@@ -128,11 +138,38 @@ m("view.level", ALL, "Andar visível.", {"level": LEVEL}, ["level"], OK)
 m("view.follow", ALL, "Câmera segue a área editada.", {"enabled": BOOL}, ["enabled"], OK)
 m("view.capture", ALL, "Print PNG da vista. Com path grava arquivo; sem path devolve base64.",
   {"region": REGION, "level": LEVEL, "scale": {"type": "number", "exclusiveMinimum": 0},
+   "x": INT, "y": INT, "w": POS, "h": POS,
+   "window": {"type": "boolean", "description": "Janela inteira em vez da vista do mapa"},
    "path": STR, "format": {"type": "string", "enum": ["png"]}},
   result=obj(path=STR, pngBase64=STR, width=INT, height=INT))
+QUEUE = obj(paused=BOOL, stepMode=BOOL, waitingStep=BOOL, waiting=STR, queued=INT, executing=BOOL)
+m("queue.status", ALL, "Estado da fila: pausada, passo a passo, comando esperando Aplicar, pedidos na fila.",
+  result=QUEUE)
+m("queue.pause", ALL, "Segura a fila: pedidos e o lote em andamento (entre 2 itens) esperam queue.resume. "
+  "Atendido na hora, mesmo com lote rodando.", result=QUEUE)
+m("queue.resume", ALL, "Solta a fila pausada.", result=QUEUE)
+m("queue.cancel", ALL, "Para o lote em andamento entre 2 itens (responde cancelled e desfaz) e descarta a fila.",
+  result=obj(running=BOOL, dropped=INT))
+m("queue.step", ALL, "No modo passo a passo, aplica o comando que está esperando (= botão Aplicar).",
+  result=obj(approved=BOOL, command=STR))
+m("view.stepMode", ALL, "Modo passo a passo: cada comando espera Aplicar no painel API (ou queue.step). "
+  "Padrão desligado; desligado nada espera.", {"enabled": BOOL}, result=obj(enabled=BOOL))
+m("view.get", TZ, "Câmera de cada mapa aberto: tile central (x, y), zoom e andar.",
+  result=obj(path=STR, x=INT, y=INT, scale={"type": "number"}, level=INT, docs={"type": "array"}))
+m("view.highlight", TZ, "Pisca a área que cada chamada mudou (ligado por padrão). O evento 'edited' traz o mesmo retângulo.",
+  {"enabled": BOOL, "ms": {"type": "integer", "minimum": 100, "maximum": 10000}}, result=obj(enabled=BOOL, ms=INT))
+m("app.paths", ["tilezed", "buildinged"], "Pastas compartilhadas (Tiles, catálogos de config, jogo) e se são válidas.",
+  result=obj(config=STR, configValid=BOOL, tiles=STR, tilesValid=BOOL, game=STR, gameValid=BOOL, settingsFile=STR))
+m("app.setPaths", ["tilezed", "buildinged"], "Define as pastas compartilhadas. Tiles/config valem após app.restart.",
+  {"tiles": STR, "config": STR, "game": STR, "dryRun": BOOL},
+  result=obj(restartRequired=BOOL, tiles=STR, tilesValid=BOOL))
+m("app.restart", ["tilezed", "buildinged"], "Reinicia o editor e reabre os documentos com a câmera. "
+  "Recusa com alterações não salvas, salvo force.",
+  {"force": BOOL, "reopen": {"type": "boolean", "description": "Reabrir docs e câmera (padrão true)"}, "dryRun": BOOL},
+  result=obj(restarting=BOOL, sessionSaved=BOOL))
 m("events.subscribe", ALL, "Recebe eventos na conexão (notificações 'event').",
   {"types": {"type": "array", "items": {"type": "string",
-                                         "enum": ["doc.changed", "doc.saved", "doc.opened", "error"]}}},
+                                         "enum": EVENT_TYPES}}},
   result=OK)
 
 # ================= TileZed (Fase 2) =================
@@ -290,14 +327,164 @@ m("lots.generate", WE, "Gera .lotheader/.lotpack.", {"cells": {"type": "array", 
   result=obj(files={"type": "array"}), phase=P4)
 
 
-def build():
-    return {"protocol": PROTOCOL, "errors": ERRORS, "methods": METHODS}
+# ================= O que o app implementa =================
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+APP_DIR = os.path.join(HERE, "app")   # <editor>.methods.json = result de app.methods (CI ou pzed compare --save)
+
+_ADD_RE = re.compile(r'addMethod\(\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"')
+_NAME_RE = re.compile(r'\.name\s*=\s*(?:L|QStringLiteral|QLatin1String)\(\s*"([A-Za-z0-9_.]+)"\s*\)')
+_DOC_HEAD_RE = re.compile(r'^\s{0,3}#{2,4}\s+`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)`')
+_DOC_ROW_RE = re.compile(r'^\s*\|\s*`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)`\s*\|')
+
+
+def _editors_with_server(repo):
+    eds = []
+    if os.path.exists(os.path.join(repo, "TileZed", "src", "tiled", "tilezedbridge.cpp")):
+        eds.append("tilezed")
+    if os.path.exists(os.path.join(repo, "TileZed", "src", "tiled", "buildingedbridge.cpp")):
+        eds.append("buildinged")
+    if glob.glob(os.path.join(repo, "WorldEd", "src", "**", "*bridge*.cpp"), recursive=True):
+        eds.append("worlded")
+    return eds
+
+
+def _editors_for_source(path, repo):
+    rel = os.path.relpath(path, repo).replace(os.sep, "/")
+    base = os.path.basename(rel)
+    if rel.startswith("shared/pzbridge/"):
+        return _editors_with_server(repo)
+    if base == "pathsbridge.cpp":
+        return ["tilezed", "buildinged"]
+    if rel.startswith("WorldEd/"):
+        return ["worlded"]
+    if base.startswith("buildinged"):
+        return ["buildinged"]
+    if base.startswith("tilezed"):
+        return ["tilezed"]
+    return []
+
+
+def scan_sources(repo=REPO):
+    """{método: set(editores)} lido dos addMethod do C++. None se não há código-fonte."""
+    if not os.path.isdir(os.path.join(repo, "shared", "pzbridge")):
+        return None
+    found = {}
+    files = glob.glob(os.path.join(repo, "shared", "pzbridge", "*.cpp"))
+    files += glob.glob(os.path.join(repo, "TileZed", "src", "tiled", "*bridge*.cpp"))
+    files += glob.glob(os.path.join(repo, "TileZed", "src", "tiled", "tilezed*.cpp"))
+    files += glob.glob(os.path.join(repo, "TileZed", "src", "tiled", "buildinged*.cpp"))
+    files += glob.glob(os.path.join(repo, "WorldEd", "src", "**", "*bridge*.cpp"), recursive=True)
+    for f in sorted(set(files)):
+        eds = _editors_for_source(f, repo)
+        if not eds:
+            continue
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        names = set(_ADD_RE.findall(text)) | set(_NAME_RE.findall(text))
+        if f.replace(os.sep, "/").endswith("shared/pzbridge/pzbridgeserver.cpp"):
+            names |= {"auth", "events.subscribe"}
+        for n in names:
+            found.setdefault(n, set()).update(eds)
+    return found
+
+
+def scan_docs(repo=REPO, sources=None):
+    """{método: set(editores)} citados em docs/pzbridge/*.md (títulos ou 1ª coluna de tabela)."""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(repo, "docs", "pzbridge", "*.md"))):
+        base = os.path.basename(f).lower()
+        eds = [e for e in ALL if base.startswith(e)]
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                m_ = _DOC_HEAD_RE.match(line) or _DOC_ROW_RE.match(line)
+                if not m_:
+                    continue
+                name = m_.group(1)
+                guess = set(eds) or set((sources or {}).get(name, ())) or set(_editors_with_server(repo) if base == "core.md" else ())
+                if guess:
+                    out.setdefault(name, set()).update(guess)
+    return out
+
+
+def load_app_lists(app_dir=APP_DIR):
+    """{editor: {método: entrada de app.methods}} de <app_dir>/<editor>.methods.json, quando existem."""
+    out = {}
+    for e in ALL:
+        p = os.path.join(app_dir, f"{e}.methods.json")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as fh:
+                data = json.load(fh)
+            out[e] = {md["name"]: md for md in data.get("methods", data if isinstance(data, list) else [])}
+    return out
+
+
+def build(repo=REPO, app_dir=APP_DIR):
+    methods = copy.deepcopy(METHODS)
+    sources = scan_sources(repo)
+    docs = scan_docs(repo, sources)
+    app = load_app_lists(app_dir)
+    known = {md["name"] for md in methods}
+
+    def implemented_in(name, editors):
+        eds = set()
+        if sources is not None:
+            eds |= sources.get(name, set())
+        for e, lst in app.items():
+            if name in lst:
+                eds.add(e)
+        return [e for e in ALL if e in eds and e in editors]
+
+    track = sources is not None or bool(app)
+    if track:
+        for md in methods:
+            md["implemented"] = implemented_in(md["name"], md["editors"])
+
+    extra = {}
+    for name, eds in list((sources or {}).items()) + list(docs.items()):
+        if name not in known:
+            extra.setdefault(name, set()).update(eds)
+    for e, lst in app.items():
+        for name in lst:
+            if name not in known:
+                extra.setdefault(name, set()).add(e)
+    for name in sorted(extra):
+        eds = [e for e in ALL if e in extra[name]]
+        live = next((app[e][name] for e in eds if e in app and name in app[e]), None)
+        params = copy.deepcopy(live["params"]) if live and isinstance(live.get("params"), dict) else \
+            {"type": "object", "properties": {}, "required": [], "additionalProperties": True}
+        params.setdefault("properties", {})
+        md = {"name": name, "editors": eds, "mutates": bool(live and live.get("mutates")), "phase": 2,
+              "description": (live or {}).get("description") or "Gerado do código/docs do app; veja app.methods.",
+              "params": params, "result": (live or {}).get("result") or {"type": "object"},
+              "generated": "app" if live else ("source" if sources and name in sources else "docs")}
+        if track:
+            md["implemented"] = implemented_in(name, eds)
+        methods.append(md)
+    return {"protocol": PROTOCOL, "errors": ERRORS, "methods": methods}
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="Gera pzbridge.schema.json")
+    ap.add_argument("--app-dir", default=APP_DIR, help="pasta com <editor>.methods.json (lista do app)")
+    ap.add_argument("--repo", default=REPO)
+    ap.add_argument("--check", action="store_true", help="só confere se o JSON está atualizado (exit 1 se não)")
+    a = ap.parse_args(argv)
+    data = build(a.repo, a.app_dir)
+    out = os.path.join(HERE, "pzbridge.schema.json")
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    if a.check:
+        with open(out, encoding="utf-8") as f:
+            same = f.read() == text
+        print("atualizado" if same else f"desatualizado: rode python {os.path.relpath(__file__)}")
+        return 0 if same else 1
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    impl = sum(1 for md in data["methods"] if md.get("implemented"))
+    print(f"{len(data['methods'])} métodos ({impl} implementados em algum editor) -> {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    here = os.path.dirname(os.path.abspath(__file__))
-    out = os.path.join(here, "pzbridge.schema.json")
-    with open(out, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(build(), f, ensure_ascii=False, indent=1)
-        f.write("\n")
-    print(f"{len(METHODS)} métodos -> {out}")
+    sys.exit(main())
