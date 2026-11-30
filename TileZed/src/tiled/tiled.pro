@@ -37,6 +37,8 @@ INCLUDEPATH += $$top_srcdir/../shared
 include($$PWD/../../../shared/pzbridge/pzbridge.pri)
 SOURCES += tilezedbridge.cpp buildingedbridge.cpp pathsbridge.cpp
 HEADERS += tilezedbridge.h buildingedbridge.h pathsbridge.h
+SOURCES += tilezedlive.cpp
+HEADERS += tilezedlive.h
 INCLUDEPATH += $$top_srcdir/../shared/buildingcatalogue $$PWD/BuildingEditor
 SOURCES += BuildingEditor/basementexporter.cpp
 HEADERS += BuildingEditor/basementexporter.h
