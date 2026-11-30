@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QUndoStack>
+#include <QWidget>
 
 namespace PzBridge {
 
@@ -98,10 +99,15 @@ void registerWorldEdPathMethods(Server *s, std::function<QStringList()> reopenAr
             reopened = reopenArguments();
         kept += reopened;
         if (!ctx.dryRun) {
-            QTimer::singleShot(200, qApp, [s, kept]() {
+            QTimer::singleShot(200, qApp, [s, kept, force]() {
+                // Normal close first (settings saved, no crash recovery next time).
+                if (!s->closeMainWindow(force))
+                    return;
                 // Same token and inbox for the new instance; port freed first.
                 if (s->startReplacement(kept))
                     QCoreApplication::exit(0);
+                else if (QWidget *window = s->mainWindow())
+                    window->show();
             });
         }
         QJsonObject r;

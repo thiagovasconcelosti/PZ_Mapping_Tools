@@ -185,3 +185,12 @@ O arquivo de descoberta (`<editor>.json`) traz `tokenFile` e `inbox`; o `pzed` l
 
 `Tilesets.txt` não muda. Resposta: `added`, `reloaded`, `missing`, contagens e `elapsedMs`.
 
+## Fechar sem quebrar (nunca matar o processo)
+
+| Situação | O que fazer |
+|---|---|
+| Fechar | `app.quit` (ou `pzed call app.quit`). Recusa se houver mapa não salvo; `force=true` descarta. |
+| Reiniciar | `app.restart`. Agora fecha a janela do jeito normal antes de abrir o novo. |
+| Abrir com mapa e já existe um editor aberto | O arquivo vai para o aberto e o novo processo sai (padrão). `PZTOOLS_NEW_INSTANCE=1` abre uma instância separada. |
+| Depois de fechamento forçado | O TileZed abre em "Session Recovery" sem restaurar a sessão. A vista do mapa agora desenha normal (antes ficava cinza). |
+

@@ -648,6 +648,45 @@ void Server::shutdownForRestart()
         mServer->close();
 }
 
+QStringList Server::modifiedDocuments()
+{
+    QStringList dirty;
+    auto it = mMethods.constFind(QStringLiteral("doc.list"));
+    if (it == mMethods.constEnd())
+        return dirty;
+    try {
+        Context ctx;
+        ctx.method = it->name;
+        const QJsonValue v = it->handler(QJsonObject(), ctx);
+        QJsonArray docs = v.toObject().value(L("docs")).toArray();
+        if (docs.isEmpty())
+            docs = v.toObject().value(L("documents")).toArray();
+        if (docs.isEmpty() && v.isArray())
+            docs = v.toArray();
+        for (const QJsonValue &d : docs) {
+            const QJsonObject o = d.toObject();
+            if (o.value(L("modified")).toBool())
+                dirty += o.value(L("path")).toString(o.value(L("file")).toString(o.value(L("name")).toString()));
+        }
+    } catch (...) {
+    }
+    QUndoStack *stack = undoStack();
+    if (dirty.isEmpty() && stack && !stack->isClean())
+        dirty += QStringLiteral("(active document)");
+    return dirty;
+}
+
+bool Server::closeMainWindow(bool force)
+{
+    QWidget *window = mMainWindow.data();
+    if (window && !force) {
+        window->close();
+        if (window->isVisible())
+            return false;
+    }
+    return true;
+}
+
 bool Server::startReplacement(const QStringList &arguments)
 {
     shutdownForRestart();
@@ -1898,6 +1937,40 @@ void Server::registerCoreMethods()
         }
         return r;
     });
+
+    {
+        QJsonObject props;
+        props.insert(L("force"), schemaType("boolean", L("Close even with unsaved changes (they are lost)")));
+        addMethod(QStringLiteral("app.quit"),
+                  QStringLiteral("Close this editor the normal way (settings saved, next start is not a crash recovery). "
+                                 "Refuses with unsaved changes unless force. Use this instead of killing the process."),
+                  false, schemaObject(props),
+                  [this](const QJsonObject &p, Context &ctx) -> QJsonValue {
+            const bool force = boolParam(p, "force", false);
+            const QStringList dirty = modifiedDocuments();
+            if (!force && !dirty.isEmpty()) {
+                QJsonObject data;
+                data.insert(L("retryable"), false);
+                data.insert(L("modified"), QJsonArray::fromStringList(dirty));
+                throw Error(Busy, QStringLiteral("Unsaved changes. Save first (doc.save) or pass force=true."), data);
+            }
+            if (!ctx.dryRun) {
+                // After the answer is sent.
+                QTimer::singleShot(200, qApp, [this, force]() {
+                    if (!closeMainWindow(force)) {
+                        qWarning().noquote() << "pzbridge: app.quit: the window refused to close";
+                        return;
+                    }
+                    shutdownForRestart();
+                    QCoreApplication::exit(0);
+                });
+            }
+            QJsonObject r;
+            r.insert(L("quitting"), !ctx.dryRun);
+            r.insert(L("discarded"), QJsonArray::fromStringList(force ? dirty : QStringList()));
+            return r;
+        });
+    }
 
     addMethod(QStringLiteral("app.bridge"),
               QStringLiteral("Where this editor's API takes its token and inbox from, and what the next start will use (config.json)."),

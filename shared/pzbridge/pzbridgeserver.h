@@ -112,6 +112,13 @@ public:
     // Starts a new instance of this executable with the same token and inbox,
     // after freeing the port. Returns false (and keeps serving) on failure.
     bool startReplacement(const QStringList &arguments);
+    // Closes the main window the normal way (settings written, documents
+    // closed, "closed cleanly" recorded). force skips the window's close
+    // checks, so unsaved changes are lost. Returns false if the window
+    // refused to close.
+    bool closeMainWindow(bool force);
+    // Documents with unsaved changes, from doc.list (empty when unknown).
+    QStringList modifiedDocuments();
     quint16 port() const { return mPort; }
     QString token() const { return mToken; }
     QString tokenFile() const { return mTokenFile; }

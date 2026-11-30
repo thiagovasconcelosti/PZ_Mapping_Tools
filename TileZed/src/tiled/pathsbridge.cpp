@@ -10,6 +10,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QUndoStack>
+#include <QWidget>
 
 namespace PzBridge {
 
@@ -90,15 +91,20 @@ void registerPathMethods(Server *s)
                 sessionSaved = s->saveSession();
             else
                 QFile::remove(Server::sessionFilePath(s->editor()));
-            QTimer::singleShot(200, qApp, [s]() {
+            QTimer::singleShot(200, qApp, [s, force]() {
                 QStringList args = QCoreApplication::arguments();
                 if (!args.isEmpty())
                     args.removeFirst();
+                // Normal close first (settings saved, no crash recovery next time).
+                if (!s->closeMainWindow(force))
+                    return;
                 // Frees the port, stops the inbox and hands the same token
                 // and inbox to the new instance (it also finds them in
                 // config.json and retries the port while this one closes).
                 if (s->startReplacement(args))
                     QCoreApplication::exit(0);
+                else if (QWidget *window = s->mainWindow())
+                    window->show();
             });
         }
         QJsonObject r;

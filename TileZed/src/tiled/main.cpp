@@ -362,6 +362,10 @@ int main(int argc, char *argv[])
         }
     }
 #ifdef ZOMBOID
+    // Rendering stays blocked only while the last session is restored
+    // (openLastFiles clears it). On the crash-recovery path, or with session
+    // restore off, nothing cleared it and every map opened later drew grey.
+    gStartupBlockRendering = false;
     w.readSettings();
     w.startSettingsAutoSave();
 #endif

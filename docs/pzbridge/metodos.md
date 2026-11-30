@@ -2,7 +2,7 @@
 
 Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via teste do CI). Detalhes de params e exemplos: `tilezed`/`ground.md`, `data.md`, `buildinged.md`, `worlded.md`, `core.md` nesta pasta.
 
-## TileZed (porta 47801): 124 métodos
+## TileZed (porta 47801): 125 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -13,6 +13,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
+| `app.quit` |  | Close this editor the normal way (settings saved, next start is not a crash recovery). Refuses with unsaved changes unless force. Use this instead of killing the process. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
 | `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
@@ -131,7 +132,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.path` | sim | Walls along a path of grid-line vertices. Walls only use the West and North pieces (a wall on the south or east side of a cell goes on the neighbor cell), NorthWest where two meet in a cell and the SouthEast post where they meet at a cell corner. Joins existing walls of the same style. One undo step. |
 | `wall.rect` | sim | Walls around a room rectangle using one wall style (West, North, NorthWest corner, SouthEast pillar). |
 
-## BuildingEd (porta 47802): 104 métodos
+## BuildingEd (porta 47802): 105 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -142,6 +143,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
+| `app.quit` |  | Close this editor the normal way (settings saved, next start is not a crash recovery). Refuses with unsaved changes unless force. Use this instead of killing the process. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
 | `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
@@ -240,7 +242,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.add` | sim | Free-standing wall from x,y along dir (W = horizontal edge, N = vertical edge). |
 | `window.add` | sim | Place a window on a wall edge. |
 
-## WorldEd (porta 47803): 68 métodos
+## WorldEd (porta 47803): 69 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -251,6 +253,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
+| `app.quit` |  | Close this editor the normal way (settings saved, next start is not a crash recovery). Refuses with unsaved changes unless force. Use this instead of killing the process. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
 | `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |

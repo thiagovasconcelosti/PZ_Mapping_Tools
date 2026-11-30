@@ -136,6 +136,18 @@ def run(editor, command, out, port=None, wait=120.0, tolerant=False, tile=ST, en
                     if required and not tolerant:
                         rc = 1
                 summary["steps"].append(step)
+            # Fecha pelo caminho normal (app.quit) e confere que o processo sai sozinho.
+            if proc is not None and "app.quit" in names and not info.get("mock"):
+                step = {"method": "app.quit", "required": False}
+                try:
+                    c.call("app.quit", {"force": True})
+                    proc.wait(30)
+                    step["ok"], step["exitCode"] = True, proc.returncode
+                    log(f"  ok    app.quit (saiu com {proc.returncode})")
+                except (BridgeError, subprocess.TimeoutExpired) as ex:
+                    step["ok"], step["error"] = False, str(ex)
+                    log(f"  aviso app.quit: {ex}")
+                summary["steps"].append(step)
         except BridgeError as ex:
             log(f"{'AVISO' if tolerant else 'ERRO'}: API do {editor} não respondeu: {ex.message}")
             summary["error"] = ex.message

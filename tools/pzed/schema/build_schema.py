@@ -167,6 +167,10 @@ m("app.restart", ["tilezed", "buildinged"], "Reinicia o editor e reabre os docum
   "Recusa com alterações não salvas, salvo force.",
   {"force": BOOL, "reopen": {"type": "boolean", "description": "Reabrir docs e câmera (padrão true)"}, "dryRun": BOOL},
   result=obj(restarting=BOOL, sessionSaved=BOOL))
+m("app.quit", ALL, "Fecha o editor pelo caminho normal (config salva, próximo início sem modo de recuperação). "
+  "Recusa com alterações não salvas, salvo force. Use em vez de matar o processo.",
+  {"force": {"type": "boolean", "description": "Fecha mesmo com alterações não salvas (perde)"}, "dryRun": BOOL},
+  result=obj(quitting=BOOL, discarded={"type": "array"}))
 m("app.bridge", ALL, "De onde a API tira token e inbox agora e o que o próximo início vai usar (config.json).",
   result=obj(port=INT, listening=BOOL, listenRetries=INT, tokenSource=STR, tokenFile=STR, inbox=STR,
              configFile=STR, config={"type": "object"}))

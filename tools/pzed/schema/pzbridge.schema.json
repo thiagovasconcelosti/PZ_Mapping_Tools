@@ -1382,6 +1382,47 @@
    ]
   },
   {
+   "name": "app.quit",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Fecha o editor pelo caminho normal (config salva, próximo início sem modo de recuperação). Recusa com alterações não salvas, salvo force. Use em vez de matar o processo.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "force": {
+      "type": "boolean",
+      "description": "Fecha mesmo com alterações não salvas (perde)"
+     },
+     "dryRun": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "quitting": {
+      "type": "boolean"
+     },
+     "discarded": {
+      "type": "array"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ]
+  },
+  {
    "name": "app.bridge",
    "editors": [
     "tilezed",
