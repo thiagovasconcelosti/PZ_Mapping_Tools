@@ -101,6 +101,9 @@ public:
     void addMethod(const Method &method);
     void addMethod(const QString &name, const QString &description, bool mutates,
                    const QJsonObject &params, Handler handler);
+    // Registers a copy of an existing method under another name
+    // (does nothing when the target is not registered).
+    void addAlias(const QString &alias, const QString &target);
 
     bool start();
     quint16 port() const { return mPort; }

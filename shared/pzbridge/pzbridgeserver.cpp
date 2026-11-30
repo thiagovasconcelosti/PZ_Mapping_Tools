@@ -446,6 +446,17 @@ void Server::addMethod(const QString &name, const QString &description, bool mut
     addMethod(m);
 }
 
+void Server::addAlias(const QString &alias, const QString &target)
+{
+    auto it = mMethods.constFind(target);
+    if (it == mMethods.constEnd() || alias == target)
+        return;
+    Method m = it.value();
+    m.name = alias;
+    m.description = QStringLiteral("Same as %1.").arg(target);
+    addMethod(m);
+}
+
 void Server::loadToken()
 {
     mToken = qEnvironmentVariable("PZBRIDGE_TOKEN");
