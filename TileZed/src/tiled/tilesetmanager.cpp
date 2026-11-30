@@ -37,6 +37,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QMetaType>
 #include <QStringList>
@@ -97,6 +98,7 @@ TilesetManager::TilesetManager():
     mTilesets.insert(mNoBlendTileset, 1); //addReference(mNoBlendTileset);
 
     mReloadTilesetsOnChange = Preferences::instance()->reloadTilesetsOnChange();
+    mLastRescan = QDateTime::currentDateTime();
 #endif
 
     connect(mWatcher, &FileSystemWatcher::fileChanged,
@@ -385,6 +387,77 @@ void TilesetManager::fileChangedTimeout()
 
     mChangedFiles.clear();
 }
+
+#ifdef ZOMBOID
+TilesetManager::RescanResult TilesetManager::rescanTiles(bool reloadAll,
+                                                         const QStringList &names)
+{
+    RescanResult result;
+    TileMetaInfoMgr *mgr = TileMetaInfoMgr::instance();
+    QSet<QString> before;
+    for (const QString &name : mgr->tilesetNames())
+        before.insert(name.toCaseFolded());
+    QSet<QString> wanted;
+    for (const QString &name : names)
+        wanted.insert(name.toCaseFolded());
+
+    // Fold any pending watcher work into this run.
+    mChangedFilesTimer.stop();
+    mImageLoader->waitForDone();
+
+    const QDateTime since = mLastRescan;
+    mLastRescan = QDateTime::currentDateTime();
+    for (Tileset *tileset : mgr->tilesets()) {
+        const QString source = tileset->imageSource();
+        const QString source2x = tileset->imageSource2x();
+        bool reload = reloadAll || wanted.contains(tileset->name().toCaseFolded());
+        if (tileset->isMissing()) {
+            // Look the image up again (it may have been added since).
+            tileset->setLoaded(false);
+            reload = true;
+        } else if (!reload) {
+            const QFileInfo info(source2x.isEmpty() ? source : source2x);
+            reload = info.exists() && info.lastModified() >= since;
+        }
+        if (!reload)
+            continue;
+        if (!source.isEmpty())
+            mChangedFiles.insert(source);
+        if (!source2x.isEmpty())
+            mChangedFiles.insert(source2x);
+        result.reloaded += tileset->name();
+    }
+    // A changed directory makes fileChangedTimeout() clear the path cache,
+    // discover new sheets and resolve the ones that are not loaded.
+    const QString tilesDirectory = Preferences::instance()->tilesDirectory();
+    if (!tilesDirectory.isEmpty())
+        mChangedDirectories.insert(tilesDirectory);
+    fileChangedTimeout();
+    waitForTilesets();
+
+    for (Tileset *tileset : mgr->tilesets()) {
+        if (!before.contains(tileset->name().toCaseFolded()))
+            result.added += tileset->name();
+        if (tileset->isMissing())
+            result.missing += tileset->name();
+    }
+    for (const QString &name : std::as_const(result.added))
+        result.reloaded.removeAll(name);
+
+    // Tile properties (.tiles): mark every file as changed and apply now.
+    TileDefWatcher *tileDefWatcher = BuildingEditor::getTileDefWatcher();
+    for (TileDefWatcherFile *file : std::as_const(tileDefWatcher->mFiles))
+        tileDefWatcher->fileChanged(file->mFilePath);
+    result.tileDefinitionFiles = tileDefWatcher->mFiles.size();
+    tileDefWatcher->mChangedFilesTimer.stop();
+    emit tileDefWatcher->tilePropertiesChanged();
+
+    qInfo() << "Tiles rescan:" << result.added.size() << "added,"
+            << result.reloaded.size() << "reloaded,"
+            << result.missing.size() << "missing";
+    return result;
+}
+#endif
 
 #ifdef ZOMBOID
 void TilesetManager::queueImage(Tileset *tileset)

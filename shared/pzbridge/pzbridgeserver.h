@@ -106,7 +106,17 @@ public:
     void addAlias(const QString &alias, const QString &target);
 
     bool start();
+    // Stops listening and polling the inbox so a new instance can take over
+    // the port right away (app.restart).
+    void shutdownForRestart();
+    // Starts a new instance of this executable with the same token and inbox,
+    // after freeing the port. Returns false (and keeps serving) on failure.
+    bool startReplacement(const QStringList &arguments);
     quint16 port() const { return mPort; }
+    QString token() const { return mToken; }
+    QString tokenFile() const { return mTokenFile; }
+    QString inboxRoot() const { return mInboxRoot; }
+    QJsonObject bridgeStatus() const;
     QString editor() const { return mEditor; }
 
     // Runs one call the same way a client request does (undo macro, dryRun, capture).
@@ -213,6 +223,10 @@ private:
     void writeDiscoveryFile();
     void removeDiscoveryFile();
     void loadToken();
+    void loadInbox();
+    bool tryListen();
+    static QJsonObject readConfig();
+    static bool writeConfig(const QJsonObject &changes);
     void pollInbox();
     void finishInboxRequest(const QString &file, const QJsonValue &response);
     QJsonValue actionList() const;
@@ -223,6 +237,11 @@ private:
     quint16 mDefaultPort;
     quint16 mPort = 0;
     QString mToken;
+    QString mTokenFile;
+    QString mTokenSource;
+    quint16 mListenPort = 0;
+    int mListenAttempts = 0;
+    bool mShuttingDown = false;
     QTcpServer *mServer = nullptr;
     QHash<QTcpSocket*, Client> mClients;
     QList<Pending> mQueue;

@@ -41,19 +41,54 @@ def work_dir():
     """Raiz de pzed_inbox/ e pzed_outbox/."""
     if os.environ.get("PZED_WORK"):
         return os.environ["PZED_WORK"]
+    inbox = bridge_config().get("inboxRoot")
+    if inbox:
+        return os.path.dirname(os.path.normpath(inbox))
     if sys.platform == "win32":
         return r"D:\Projetos pessoais\REA\Zomboid\work"
     return os.path.join(os.getcwd(), "work")
 
 
-def read_token():
+def _read_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def bridge_config():
+    """config.json do pzbridge (tokenFile, inboxRoot), gravado pelo app ou por app.setBridge."""
+    try:
+        with open(os.path.join(bridge_home(), "config.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def read_token(editor=None):
+    """Mesma ordem do app: PZBRIDGE_TOKEN, PZBRIDGE_TOKEN_FILE, arquivo de descoberta do editor,
+    config.json (tokenFile / token) e por fim <bridge_home>/token."""
     if os.environ.get("PZBRIDGE_TOKEN"):
         return os.environ["PZBRIDGE_TOKEN"].strip()
-    p = os.path.join(bridge_home(), "token")
-    if os.path.exists(p):
-        with open(p, encoding="utf-8") as f:
-            return f.read().strip()
-    return None
+    if os.environ.get("PZBRIDGE_TOKEN_FILE"):
+        tok = _read_file(os.environ["PZBRIDGE_TOKEN_FILE"])
+        if tok:
+            return tok
+    if editor:
+        info = discover(editor) or {}
+        if info.get("tokenFile"):
+            tok = _read_file(info["tokenFile"])
+            if tok:
+                return tok
+    cfg = bridge_config()
+    if cfg.get("tokenFile"):
+        tok = _read_file(cfg["tokenFile"])
+        if tok:
+            return tok
+    if cfg.get("token"):
+        return str(cfg["token"]).strip()
+    return _read_file(os.path.join(bridge_home(), "token"))
 
 
 def discover(editor):
@@ -145,7 +180,7 @@ class TcpClient(_Base):
                  on_progress=None):
         self.editor = editor
         self.host, self.port = host, port or resolve_port(editor)
-        self.token = token if token is not None else read_token()
+        self.token = token if token is not None else read_token(editor)
         self.timeout = timeout
         self._ids = itertools.count(1)
         self._sock = None

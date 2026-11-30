@@ -342,7 +342,9 @@ def test_smoke_com_mock(env, capsys):
         os.chdir(old)
     assert (out / "tilezed.png").read_bytes()[:4] == b"\x89PNG"
     summary = json.loads((out / "tilezed.smoke.json").read_text(encoding="utf-8"))
-    assert summary["ok"] and [s["method"] for s in summary["steps"]] == ["doc.new", "tile.fill", "view.capture"]
+    steps = [s["method"] for s in summary["steps"]]
+    # Passos de métodos que o app (aqui, o mock) não lista em app.methods são pulados.
+    assert summary["ok"] and steps[:2] == ["doc.new", "tile.fill"] and steps[-1] == "view.capture"
     assert cli_main(["-e", "tilezed", "compare", "--methods-dir", str(out)]) == 0
     assert smoke.run("worlded", [], str(out), port=free_port(), wait=1, tolerant=True, log=lambda *a: None) == 0
     assert smoke.run("worlded", [], str(out), port=free_port(), wait=1, log=lambda *a: None) == 1

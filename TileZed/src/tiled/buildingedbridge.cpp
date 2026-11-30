@@ -4,6 +4,7 @@
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
+#include "tilesreloadbridge.h"
 #include "buildingedbridge_more.h"
 
 #include "BuildingEditor/buildingdocument.h"
@@ -763,6 +764,8 @@ PzBridge::Server *startBuildingEdBridge(BuildingEditorWindow *window)
     });
     registerMethods(server);
     PzBridge::registerPathMethods(server);
+    PzBridge::registerTilesReloadMethods(server);
+    PzBridge::addTilesReloadAction(window);
     registerBuildingMoreMethods(server);
     // Names from the API plan for methods that were implemented under another name.
     server->addAlias(QStringLiteral("export.tmx"), QStringLiteral("building.exportTmx"));

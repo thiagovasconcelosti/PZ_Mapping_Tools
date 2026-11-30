@@ -9,6 +9,7 @@ Saída em --out: <editor>.png, <editor>.methods.json (para pzed compare --method
 import base64
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -18,6 +19,25 @@ from .client import BridgeError, TcpClient
 from .schema import PORTS
 
 ST = "floors_exterior_street_01_0"
+RELOAD_SHEET = "pzed_smoke_reload_01"
+
+
+def add_reload_sheet(log=print):
+    """Copia uma folha da pasta Tiles com nome novo (depois do app aberto), para tiles.reload achar."""
+    tiles = os.environ.get("PZTOOLS_TILES_DIR")
+    if not tiles:
+        return None
+    for sub in ("2x", ""):
+        folder = os.path.join(tiles, sub) if sub else tiles
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            if name.lower().endswith(".png") and not name.startswith(RELOAD_SHEET):
+                dest = os.path.join(folder, RELOAD_SHEET + ".png")
+                shutil.copyfile(os.path.join(folder, name), dest)
+                log(f"  folha nova para tiles.reload: {dest}")
+                return dest
+    return None
 
 
 def wait_port(port, timeout, proc=None):
@@ -37,6 +57,10 @@ def steps_for(editor, tile):
     if editor == "tilezed":
         return [("doc.new", {"width": 32, "height": 32}, True),
                 ("tile.fill", {"layer": "0_Floor", "x": 4, "y": 4, "w": 8, "h": 8, "tile": tile}, False),
+                ("app.bridge", {}, True),
+                ("tiles.reload", {}, True),
+                ("tile.fill", {"layer": "0_Floor", "x": 14, "y": 4, "w": 4, "h": 4,
+                               "tile": RELOAD_SHEET + "_0"}, False),
                 ("view.capture", {}, True)]
     if editor == "buildinged":
         return [("building.new", {"width": 8, "height": 6}, False), ("view.capture", {}, False)]
@@ -82,10 +106,23 @@ def run(editor, command, out, port=None, wait=120.0, tolerant=False, tile=ST, en
             with open(os.path.join(out, f"{editor}.methods.json"), "w", encoding="utf-8") as f:
                 json.dump(methods, f, ensure_ascii=False, indent=1)
             log(f"{editor}: {len(methods.get('methods', []))} métodos")
+            names = {m.get("name") for m in methods.get("methods", [])}
             for method, params, required in steps_for(editor, tile):
                 step = {"method": method, "required": required}
+                uses_reload = str(params.get("tile", "")).startswith(RELOAD_SHEET)
+                if method not in names or (uses_reload and "tiles.reload" not in names):
+                    log(f"  pulado {method} (este build não tem)")
+                    continue
                 try:
+                    if method == "tiles.reload":
+                        step["sheet"] = add_reload_sheet(log)
                     res = c.call(method, params)
+                    if method == "tiles.reload":
+                        step["result"] = res
+                        log(f"  tiles.reload: +{res.get('addedCount')} novas, "
+                            f"{res.get('reloadedCount')} recarregadas, {res.get('missingCount')} faltando")
+                        if step["sheet"] and RELOAD_SHEET not in res.get("added", []):
+                            raise BridgeError(-32010, f"tiles.reload não achou {RELOAD_SHEET}", res)
                     step["ok"], step["ms"] = True, c.last_ms
                     if method == "view.capture" and res.get("pngBase64"):
                         png = os.path.join(out, f"{editor}.png")

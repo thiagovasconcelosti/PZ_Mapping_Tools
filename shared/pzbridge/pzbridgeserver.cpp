@@ -13,6 +13,8 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QProcess>
+#include <QProcessEnvironment>
 #include <QRandomGenerator>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -457,27 +459,221 @@ void Server::addAlias(const QString &alias, const QString &target)
     addMethod(m);
 }
 
+QJsonObject Server::readConfig()
+{
+    QFile config(QDir(configDirectory()).absoluteFilePath(QStringLiteral("config.json")));
+    if (!config.open(QIODevice::ReadOnly))
+        return QJsonObject();
+    return QJsonDocument::fromJson(config.readAll()).object();
+}
+
+bool Server::writeConfig(const QJsonObject &changes)
+{
+    QJsonObject o = readConfig();
+    bool changed = false;
+    for (auto it = changes.constBegin(); it != changes.constEnd(); ++it) {
+        if (it.value().isNull() || (it.value().isString() && it.value().toString().isEmpty())) {
+            if (o.contains(it.key())) {
+                o.remove(it.key());
+                changed = true;
+            }
+        } else if (o.value(it.key()) != it.value()) {
+            o.insert(it.key(), it.value());
+            changed = true;
+        }
+    }
+    if (!changed)
+        return true;
+    QDir().mkpath(configDirectory());
+    QSaveFile file(QDir(configDirectory()).absoluteFilePath(QStringLiteral("config.json")));
+    if (!file.open(QIODevice::WriteOnly))
+        return false;
+    file.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
+static QString readTokenFile(const QString &path)
+{
+    QFile file(path);
+    if (path.isEmpty() || !file.open(QIODevice::ReadOnly))
+        return QString();
+    return QString::fromUtf8(file.readAll()).trimmed();
+}
+
+// Token order: PZBRIDGE_TOKEN, PZBRIDGE_TOKEN_FILE, config.json "tokenFile",
+// config.json "token", then <config dir>/token (created when missing).
+// What came from the environment is remembered in config.json, so the next
+// start (app.restart, a double click, a shortcut) gets the same token and
+// inbox without the environment. PZBRIDGE_NO_REMEMBER=1 turns that off.
 void Server::loadToken()
 {
-    mToken = qEnvironmentVariable("PZBRIDGE_TOKEN");
-    if (!mToken.isEmpty())
+    const QJsonObject config = readConfig();
+    const bool remember = qEnvironmentVariable("PZBRIDGE_NO_REMEMBER") != QLatin1String("1");
+    const QString envToken = qEnvironmentVariable("PZBRIDGE_TOKEN").trimmed();
+    const QString envTokenFile = qEnvironmentVariable("PZBRIDGE_TOKEN_FILE").trimmed();
+    mTokenFile.clear();
+    mTokenSource.clear();
+
+    if (!envToken.isEmpty()) {
+        mToken = envToken;
+        mTokenSource = QStringLiteral("env");
+        if (!envTokenFile.isEmpty() && readTokenFile(envTokenFile) == envToken)
+            mTokenFile = envTokenFile;
+        if (remember) {
+            QJsonObject changes;
+            if (!mTokenFile.isEmpty()) {
+                changes.insert(L("tokenFile"), QDir::toNativeSeparators(mTokenFile));
+                changes.insert(L("token"), QJsonValue::Null);
+            } else {
+                changes.insert(L("token"), mToken);
+                changes.insert(L("tokenFile"), QJsonValue::Null);
+            }
+            writeConfig(changes);
+        }
         return;
-    QDir().mkpath(configDirectory());
-    QFile file(QDir(configDirectory()).absoluteFilePath(QStringLiteral("token")));
-    if (file.open(QIODevice::ReadOnly)) {
-        mToken = QString::fromUtf8(file.readAll()).trimmed();
-        file.close();
     }
+    if (!envTokenFile.isEmpty()) {
+        mToken = readTokenFile(envTokenFile);
+        if (!mToken.isEmpty()) {
+            mTokenFile = envTokenFile;
+            mTokenSource = QStringLiteral("env-file");
+            if (remember) {
+                QJsonObject changes;
+                changes.insert(L("tokenFile"), QDir::toNativeSeparators(mTokenFile));
+                changes.insert(L("token"), QJsonValue::Null);
+                writeConfig(changes);
+            }
+            return;
+        }
+        qWarning().noquote() << "pzbridge: PZBRIDGE_TOKEN_FILE is empty or unreadable:" << envTokenFile;
+    }
+    const QString configTokenFile = config.value(L("tokenFile")).toString();
+    if (!configTokenFile.isEmpty()) {
+        mToken = readTokenFile(configTokenFile);
+        if (!mToken.isEmpty()) {
+            mTokenFile = configTokenFile;
+            mTokenSource = QStringLiteral("config-file");
+            return;
+        }
+        qWarning().noquote() << "pzbridge: tokenFile in config.json is empty or unreadable:" << configTokenFile;
+    }
+    mToken = config.value(L("token")).toString().trimmed();
+    if (!mToken.isEmpty()) {
+        mTokenSource = QStringLiteral("config");
+        return;
+    }
+
+    QDir().mkpath(configDirectory());
+    const QString defaultFile = QDir(configDirectory()).absoluteFilePath(QStringLiteral("token"));
+    mToken = readTokenFile(defaultFile);
     if (mToken.isEmpty()) {
         QString token;
         for (int i = 0; i < 4; ++i)
             token += QStringLiteral("%1").arg(QRandomGenerator::system()->generate(), 8, 16, QLatin1Char('0'));
         mToken = token;
+        QFile file(defaultFile);
         if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             file.write(mToken.toUtf8());
             file.close();
         }
     }
+    mTokenFile = defaultFile;
+    mTokenSource = QStringLiteral("default");
+}
+
+void Server::loadInbox()
+{
+    const bool remember = qEnvironmentVariable("PZBRIDGE_NO_REMEMBER") != QLatin1String("1");
+    mInboxRoot = qEnvironmentVariable("PZBRIDGE_INBOX").trimmed();
+    if (!mInboxRoot.isEmpty()) {
+        if (remember) {
+            QJsonObject changes;
+            changes.insert(L("inboxRoot"), QDir::toNativeSeparators(mInboxRoot));
+            writeConfig(changes);
+        }
+    } else {
+        mInboxRoot = readConfig().value(L("inboxRoot")).toString();
+    }
+    if (mInboxRoot.isEmpty()) {
+        if (mInboxTimer)
+            mInboxTimer->stop();
+        return;
+    }
+    QDir().mkpath(QDir(mInboxRoot).absoluteFilePath(mEditor + QStringLiteral("/done")));
+    if (!mInboxTimer) {
+        mInboxTimer = new QTimer(this);
+        mInboxTimer->setInterval(500);
+        connect(mInboxTimer, &QTimer::timeout, this, &Server::pollInbox);
+    }
+    mInboxTimer->start();
+    qInfo().noquote() << "pzbridge: inbox" << mInboxRoot;
+}
+
+bool Server::tryListen()
+{
+    if (!mServer) {
+        mServer = new QTcpServer(this);
+        connect(mServer, &QTcpServer::newConnection, this, &Server::onNewConnection);
+    }
+    if (mServer->isListening())
+        return true;
+    if (!mServer->listen(QHostAddress::LocalHost, mListenPort)) {
+        if (mListenAttempts == 0)
+            qWarning().noquote() << "pzbridge: could not listen on 127.0.0.1:" << mListenPort
+                                 << mServer->errorString() << "(retrying; the inbox keeps working)";
+        ++mListenAttempts;
+        // An editor that is closing (app.restart) still holds the port for a
+        // moment: retry every second for a minute, then every 10 seconds.
+        QTimer::singleShot(mListenAttempts < 60 ? 1000 : 10000, this, [this]() {
+            if (!mShuttingDown)
+                tryListen();
+        });
+        return false;
+    }
+    mPort = mServer->serverPort();
+    writeDiscoveryFile();
+    qInfo().noquote() << "pzbridge:" << mEditor << "listening on 127.0.0.1:" << mPort
+                      << (mListenAttempts ? QStringLiteral("after %1 retries").arg(mListenAttempts) : QString());
+    mListenAttempts = 0;
+    return true;
+}
+
+void Server::shutdownForRestart()
+{
+    mShuttingDown = true;
+    if (mInboxTimer)
+        mInboxTimer->stop();
+    removeDiscoveryFile();
+    if (mServer)
+        mServer->close();
+}
+
+bool Server::startReplacement(const QStringList &arguments)
+{
+    shutdownForRestart();
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (!mTokenFile.isEmpty()) {
+        env.insert(QStringLiteral("PZBRIDGE_TOKEN_FILE"), mTokenFile);
+        env.remove(QStringLiteral("PZBRIDGE_TOKEN"));
+    } else if (!mToken.isEmpty()) {
+        env.insert(QStringLiteral("PZBRIDGE_TOKEN"), mToken);
+    }
+    if (!mInboxRoot.isEmpty())
+        env.insert(QStringLiteral("PZBRIDGE_INBOX"), mInboxRoot);
+    env.insert(QStringLiteral("PZBRIDGE_REPLACING"), QStringLiteral("1"));
+    QProcess process;
+    process.setProgram(QCoreApplication::applicationFilePath());
+    process.setArguments(arguments);
+    process.setProcessEnvironment(env);
+    process.setWorkingDirectory(QDir::currentPath());
+    if (process.startDetached())
+        return true;
+    qWarning().noquote() << "pzbridge: could not start a new instance, keeping this one";
+    mShuttingDown = false;
+    tryListen();
+    if (mInboxTimer && !mInboxRoot.isEmpty())
+        mInboxTimer->start();
+    return false;
 }
 
 bool Server::start()
@@ -493,34 +689,12 @@ bool Server::start()
         envPort = qEnvironmentVariable("PZBRIDGE_PORT").toUShort(&ok);
     if (ok && envPort)
         port = envPort;
+    mListenPort = port;
 
-    mServer = new QTcpServer(this);
-    connect(mServer, &QTcpServer::newConnection, this, &Server::onNewConnection);
-    if (!mServer->listen(QHostAddress::LocalHost, port)) {
-        qWarning().noquote() << "pzbridge: could not listen on 127.0.0.1:" << port
-                             << mServer->errorString();
-        return false;
-    }
-    mPort = mServer->serverPort();
-    writeDiscoveryFile();
-    qInfo().noquote() << "pzbridge:" << mEditor << "listening on 127.0.0.1:" << mPort;
-
-    mInboxRoot = qEnvironmentVariable("PZBRIDGE_INBOX");
-    if (mInboxRoot.isEmpty()) {
-        QFile config(QDir(configDirectory()).absoluteFilePath(QStringLiteral("config.json")));
-        if (config.open(QIODevice::ReadOnly)) {
-            const QJsonObject o = QJsonDocument::fromJson(config.readAll()).object();
-            mInboxRoot = o.value(QStringLiteral("inboxRoot")).toString();
-        }
-    }
-    if (!mInboxRoot.isEmpty()) {
-        QDir().mkpath(QDir(mInboxRoot).absoluteFilePath(mEditor + QStringLiteral("/done")));
-        mInboxTimer = new QTimer(this);
-        mInboxTimer->setInterval(500);
-        connect(mInboxTimer, &QTimer::timeout, this, &Server::pollInbox);
-        mInboxTimer->start();
-        qInfo().noquote() << "pzbridge: inbox" << mInboxRoot;
-    }
+    // The inbox does not depend on the TCP port: start it even when the port
+    // is still busy, so the API is never fully off after a restart.
+    loadInbox();
+    tryListen();
 
     if (qEnvironmentVariable("PZBRIDGE_NO_RESTORE") != QLatin1String("1")) {
         QFile session(sessionFilePath(mEditor));
@@ -556,6 +730,10 @@ void Server::writeDiscoveryFile()
     o.insert(L("pid"), qint64(QCoreApplication::applicationPid()));
     o.insert(L("protocol"), L(ProtocolVersion));
     o.insert(L("editor"), mEditor);
+    if (!mTokenFile.isEmpty())
+        o.insert(L("tokenFile"), QDir::toNativeSeparators(mTokenFile));
+    if (!mInboxRoot.isEmpty())
+        o.insert(L("inbox"), QDir::toNativeSeparators(mInboxRoot));
     file.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
     file.commit();
 }
@@ -1675,6 +1853,23 @@ void Server::finishInboxRequest(const QString &file, const QJsonValue &response)
     mInboxInFlight.remove(file);
 }
 
+QJsonObject Server::bridgeStatus() const
+{
+    QJsonObject r;
+    r.insert(L("port"), int(mPort));
+    r.insert(L("listening"), mServer && mServer->isListening());
+    r.insert(L("listenRetries"), mListenAttempts);
+    r.insert(L("tokenSource"), mTokenSource);
+    r.insert(L("tokenFile"), QDir::toNativeSeparators(mTokenFile));
+    r.insert(L("inbox"), QDir::toNativeSeparators(mInboxRoot));
+    r.insert(L("configFile"), QDir::toNativeSeparators(
+                 QDir(configDirectory()).absoluteFilePath(L("config.json"))));
+    QJsonObject next = readConfig();
+    next.remove(L("token")); // never echo the secret
+    r.insert(L("config"), next);
+    return r;
+}
+
 void Server::registerCoreMethods()
 {
     addMethod(QStringLiteral("app.ping"), QStringLiteral("Check the editor answers."), false, QJsonObject(),
@@ -1695,6 +1890,7 @@ void Server::registerCoreMethods()
         r.insert(L("paused"), mPaused);
         r.insert(L("stepMode"), mStepMode);
         r.insert(L("queued"), mQueue.size());
+        r.insert(L("bridge"), bridgeStatus());
         if (mLastEdited.isValid()) {
             QJsonObject e = rectJson(mLastEdited);
             e.insert(L("level"), mLastEditedLevel);
@@ -1702,6 +1898,55 @@ void Server::registerCoreMethods()
         }
         return r;
     });
+
+    addMethod(QStringLiteral("app.bridge"),
+              QStringLiteral("Where this editor's API takes its token and inbox from, and what the next start will use (config.json)."),
+              false, QJsonObject(),
+              [this](const QJsonObject &, Context &) -> QJsonValue { return bridgeStatus(); });
+
+    {
+        QJsonObject props;
+        props.insert(L("tokenFile"), schemaType("string", L("File with the token every start should use (empty string: forget it)")));
+        props.insert(L("inbox"), schemaType("string", L("Inbox folder every start should poll (empty string: no inbox)")));
+        props.insert(L("applyNow"), schemaType("boolean", L("Also switch this running editor to the new token/inbox (default true)")));
+        addMethod(QStringLiteral("app.setBridge"),
+                  QStringLiteral("Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables."),
+                  false, schemaObject(props),
+                  [this](const QJsonObject &p, Context &ctx) -> QJsonValue {
+            QJsonObject changes;
+            if (p.contains(L("tokenFile"))) {
+                const QString file = p.value(L("tokenFile")).toString();
+                if (!file.isEmpty() && readTokenFile(file).isEmpty())
+                    throw Error(InvalidParams, QStringLiteral("Token file is missing or empty: %1").arg(file));
+                changes.insert(L("tokenFile"), file.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                                               : QJsonValue(QDir::toNativeSeparators(file)));
+                if (!file.isEmpty())
+                    changes.insert(L("token"), QJsonValue::Null);
+            }
+            if (p.contains(L("inbox"))) {
+                const QString inbox = p.value(L("inbox")).toString();
+                changes.insert(L("inboxRoot"), inbox.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                                               : QJsonValue(QDir::toNativeSeparators(inbox)));
+            }
+            if (!ctx.dryRun && !changes.isEmpty()) {
+                if (!writeConfig(changes))
+                    throw Error(InternalError, QStringLiteral("Could not write %1")
+                                .arg(QDir(configDirectory()).absoluteFilePath(L("config.json"))));
+                if (boolParam(p, "applyNow", true)) {
+                    // The answer to this call still uses the connection that
+                    // was authenticated with the old token.
+                    if (p.contains(L("tokenFile")) && qEnvironmentVariable("PZBRIDGE_TOKEN").isEmpty()
+                            && qEnvironmentVariable("PZBRIDGE_TOKEN_FILE").isEmpty())
+                        loadToken();
+                    if (p.contains(L("inbox")) && qEnvironmentVariable("PZBRIDGE_INBOX").isEmpty())
+                        loadInbox();
+                    if (mPort)
+                        writeDiscoveryFile();
+                }
+            }
+            return bridgeStatus();
+        });
+    }
 
     auto queueStatus = [this]() {
         QJsonObject r;

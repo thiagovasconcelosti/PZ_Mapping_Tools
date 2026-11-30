@@ -26,7 +26,7 @@ from .client import BridgeError, InboxClient, TcpClient, discover, work_dir
 from .schema import EDITORS, Schema
 
 SUBCOMMANDS = ("call", "run", "validate", "methods", "describe", "status", "capture", "compare", "events", "mock",
-               "doctor", "replay", "queue", "smoke")
+               "doctor", "replay", "queue", "smoke", "reload", "bridge")
 BACKUP_OVER = int(os.environ.get("PZED_BACKUP_OVER", "500"))
 
 
@@ -418,6 +418,27 @@ def cmd_queue(a, schema):
     return do_call(a, schema, method, dict(params), a.editor or "tilezed")
 
 
+def cmd_reload(a, schema):
+    """Relê folhas novas/alteradas e .tiles sem reiniciar o editor."""
+    params = {}
+    if a.all:
+        params["all"] = True
+    if a.names:
+        params["names"] = a.names
+    return do_call(a, schema, "tiles.reload", params, a.editor or "tilezed")
+
+
+def cmd_bridge(a, schema):
+    """Mostra ou grava token fixo/inbox de todo início (app.bridge / app.setBridge)."""
+    params = {}
+    if a.token_file is not None:
+        params["tokenFile"] = a.token_file
+    if a.inbox_dir is not None:
+        params["inbox"] = a.inbox_dir
+    method = "app.setBridge" if params else "app.bridge"
+    return do_call(a, schema, method, params, a.editor or "tilezed")
+
+
 def cmd_events(a, schema):
     c = TcpClient(a.editor or "tilezed", port=a.port)
     try:
@@ -497,6 +518,12 @@ def build_parser():
     p.add_argument("--end", type=int, help="última linha (índice)")
     p = sp.add_parser("queue", help="fila do app: pause, resume, cancel, step, status; on/off = passo a passo")
     p.add_argument("action", choices=sorted(QUEUE_ACTIONS))
+    p = sp.add_parser("reload", help="relê folhas (PNG) novas/alteradas e .tiles sem reiniciar o editor")
+    p.add_argument("names", nargs="*", help="folhas a recarregar mesmo sem mudança de data")
+    p.add_argument("--all", action="store_true", help="recarrega todas as folhas")
+    p = sp.add_parser("bridge", help="mostra a origem do token/inbox; com opções grava o que vale em todo início")
+    p.add_argument("--token-file", help='arquivo do token fixo ("" esquece)')
+    p.add_argument("--inbox-dir", help='pasta da inbox, ex.: <work>\\pzed_inbox ("" desliga)')
     p = sp.add_parser("smoke", help="teste pós-build (python -m pzed.smoke --help)")
     p.add_argument("rest", nargs=argparse.REMAINDER)
     p = sp.add_parser("events", help="mostra eventos ao vivo")
@@ -564,7 +591,8 @@ def main(argv=None):
         return rc
     return {"validate": cmd_validate, "methods": cmd_methods, "describe": cmd_describe,
             "status": cmd_status, "capture": cmd_capture, "compare": cmd_compare, "events": cmd_events,
-            "doctor": cmd_doctor, "replay": cmd_replay, "queue": cmd_queue}[a.cmd](a, schema)
+            "doctor": cmd_doctor, "replay": cmd_replay, "queue": cmd_queue,
+            "reload": cmd_reload, "bridge": cmd_bridge}[a.cmd](a, schema)
 
 
 if __name__ == "__main__":

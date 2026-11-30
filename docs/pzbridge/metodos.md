@@ -2,17 +2,19 @@
 
 Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via teste do CI). Detalhes de params e exemplos: `tilezed`/`ground.md`, `data.md`, `buildinged.md`, `worlded.md`, `core.md` nesta pasta.
 
-## TileZed (porta 47801): 118 métodos
+## TileZed (porta 47801): 124 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
 | `action.list` |  | Every menu and toolbar action by name. |
 | `action.trigger` | sim | Run a menu action. Actions that open a dialog are refused. |
+| `app.bridge` |  | Where this editor's API takes its token and inbox from, and what the next start will use (config.json). |
 | `app.info` |  | Editor name, version, protocol and open documents. |
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
+| `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
 | `auth` |  | Authenticate the connection. Must be the first message. |
 | `automap.run` | sim | Apply Automapping rules without dialogs: the map's automapping-rules.txt, or a rules .txt/.tmx you pass (optionally only inside a rect). One undo step. |
@@ -104,9 +106,13 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `tile.set` | sim | Set one tile. |
 | `tile.snapshot` |  | Grid of tile names per layer for a rectangle (palette form). Feed it to tile.restore, selection.paste or view.diff. |
 | `tiles.missing` |  | Tile sheets that Tilesets.txt or the map asks for but that are not loaded, with the expected image paths. |
+| `tiles.reload` |  | Read the Tiles folders again without restarting: adds new PNG sheets, reloads sheets changed since the last reload (or all / the named ones), retries missing sheets and re-reads the tile properties (.tiles). Tilesets.txt is not changed. |
+| `tiles.rescan` |  | Same as tiles.reload. |
 | `tileset.add` | sim | Add tilesets from the Tilesets.txt catalog to the active map. One undo step. |
 | `tileset.list` |  | Tilesets of the active map with how many cells use each. |
+| `tileset.reload` |  | Same as tiles.reload. |
 | `tileset.removeMissing` | sim | Remove tilesets whose images are missing from the active map (Remove Missing Tilesets). One undo step. |
+| `tileset.rescan` |  | Same as tiles.reload. |
 | `undo.begin` |  | Group every following call into one undo step until undo.end. |
 | `undo.end` |  | Close the group opened by undo.begin. |
 | `undo.history` |  | Undo stack entries of the active document. |
@@ -125,17 +131,19 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.path` | sim | Walls along a path of grid-line vertices. Walls only use the West and North pieces (a wall on the south or east side of a cell goes on the neighbor cell), NorthWest where two meet in a cell and the SouthEast post where they meet at a cell corner. Joins existing walls of the same style. One undo step. |
 | `wall.rect` | sim | Walls around a room rectangle using one wall style (West, North, NorthWest corner, SouthEast pillar). |
 
-## BuildingEd (porta 47802): 98 métodos
+## BuildingEd (porta 47802): 104 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
 | `action.list` |  | Every menu and toolbar action by name. |
 | `action.trigger` | sim | Run a menu action. Actions that open a dialog are refused. |
+| `app.bridge` |  | Where this editor's API takes its token and inbox from, and what the next start will use (config.json). |
 | `app.info` |  | Editor name, version, protocol and open documents. |
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
+| `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
 | `auth` |  | Authenticate the connection. Must be the first message. |
 | `basement.access` |  | Basement access (x, y, dir) or null. |
@@ -214,6 +222,10 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `tiles.categories` |  | Building tile categories. |
 | `tiles.list` |  | Entries of one tile category (use the name or #index in other calls). |
 | `tiles.paint` | sim | Same as btile.paint. |
+| `tiles.reload` |  | Read the Tiles folders again without restarting: adds new PNG sheets, reloads sheets changed since the last reload (or all / the named ones), retries missing sheets and re-reads the tile properties (.tiles). Tilesets.txt is not changed. |
+| `tiles.rescan` |  | Same as tiles.reload. |
+| `tileset.reload` |  | Same as tiles.reload. |
+| `tileset.rescan` |  | Same as tiles.reload. |
 | `undo.begin` |  | Group every following call into one undo step until undo.end. |
 | `undo.end` |  | Close the group opened by undo.begin. |
 | `undo.history` |  | Undo stack entries of the active document. |
@@ -228,17 +240,19 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.add` | sim | Free-standing wall from x,y along dir (W = horizontal edge, N = vertical edge). |
 | `window.add` | sim | Place a window on a wall edge. |
 
-## WorldEd (porta 47803): 66 métodos
+## WorldEd (porta 47803): 68 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
 | `action.list` |  | Every menu and toolbar action by name. |
 | `action.trigger` | sim | Run a menu action. Actions that open a dialog are refused. |
+| `app.bridge` |  | Where this editor's API takes its token and inbox from, and what the next start will use (config.json). |
 | `app.info` |  | Editor name, version, protocol and open documents. |
 | `app.methods` |  | Every method with its JSON Schema. |
 | `app.paths` |  | Shared paths used by WorldEd, TileZed and BuildingEd (Tiles, config catalogs, game). |
 | `app.ping` |  | Check the editor answers. |
 | `app.restart` |  | Restart this editor (same executable and arguments) and reopen the open documents with their camera. Refuses with unsaved changes unless force. |
+| `app.setBridge` |  | Save the token file and inbox used on every start of the editors (config.json), so the API comes back after any restart without environment variables. |
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
 | `auth` |  | Authenticate the connection. Must be the first message. |
 | `batch` | sim | Run many commands in one call and one undo step. |

@@ -30,6 +30,8 @@
 #include <QMap>
 #include <QString>
 #include <QSet>
+#include <QStringList>
+#include <QDateTime>
 #include <QTimer>
 #include "tilesetimagepaths.h"
 
@@ -172,6 +174,23 @@ public:
     void cachePZProperties(Tileset *cached, bool refresh = false);
     void copyPZProperties(Tileset *src, Tileset *dst);
     QString cacheMemorySummary() const;
+
+    struct RescanResult
+    {
+        QStringList added;     // sheets found in the Tiles folders for the first time
+        QStringList reloaded;  // sheets whose image was read again
+        QStringList missing;   // sheets still without an image after the rescan
+        int tileDefinitionFiles = 0;
+    };
+    /**
+     * Reads the Tiles folders again right now, without restarting: new PNG
+     * sheets are added, sheets changed since the last rescan (or all, or the
+     * named ones) are reloaded, missing sheets are looked up again and the
+     * tile properties (.tiles) are re-read. Same work as the folder watcher,
+     * but on demand and synchronous.
+     */
+    RescanResult rescanTiles(bool reloadAll = false,
+                             const QStringList &names = QStringList());
 #endif
 
 signals:
@@ -247,6 +266,9 @@ private:
     QSet<QString> mChangedDirectories;
     QStringList mWatchedTilesetDirectories;
     QTimer mChangedFilesTimer;
+#ifdef ZOMBOID
+    QDateTime mLastRescan;
+#endif
     bool mReloadTilesetsOnChange;
 };
 

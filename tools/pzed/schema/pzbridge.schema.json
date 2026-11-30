@@ -1382,6 +1382,294 @@
    ]
   },
   {
+   "name": "app.bridge",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "De onde a API tira token e inbox agora e o que o próximo início vai usar (config.json).",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "port": {
+      "type": "integer"
+     },
+     "listening": {
+      "type": "boolean"
+     },
+     "listenRetries": {
+      "type": "integer"
+     },
+     "tokenSource": {
+      "type": "string"
+     },
+     "tokenFile": {
+      "type": "string"
+     },
+     "inbox": {
+      "type": "string"
+     },
+     "configFile": {
+      "type": "string"
+     },
+     "config": {
+      "type": "object"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ]
+  },
+  {
+   "name": "app.setBridge",
+   "editors": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Grava token fixo (arquivo) e inbox usados em todo início dos editores (config.json), para a API voltar sozinha depois de qualquer reinício.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "tokenFile": {
+      "type": "string",
+      "description": "Arquivo do token; \"\" esquece"
+     },
+     "inbox": {
+      "type": "string",
+      "description": "Pasta da inbox; \"\" desliga"
+     },
+     "applyNow": {
+      "type": "boolean",
+      "description": "Vale já neste editor (padrão true)"
+     },
+     "dryRun": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "tokenSource": {
+      "type": "string"
+     },
+     "tokenFile": {
+      "type": "string"
+     },
+     "inbox": {
+      "type": "string"
+     },
+     "config": {
+      "type": "object"
+     }
+    }
+   },
+   "implemented": [
+    "tilezed",
+    "buildinged",
+    "worlded"
+   ]
+  },
+  {
+   "name": "tiles.reload",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Relê as pastas Tiles sem reiniciar: folhas PNG novas entram, folhas alteradas desde a última leitura (ou todas / as citadas) recarregam, faltantes são procuradas de novo e os .tiles (propriedades) são relidos. Tilesets.txt não muda.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "all": {
+      "type": "boolean",
+      "description": "Recarrega todas as folhas (padrão false)"
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Folhas a recarregar mesmo sem mudança de data"
+     },
+     "dryRun": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object",
+    "properties": {
+     "added": {
+      "type": "array"
+     },
+     "reloaded": {
+      "type": "array"
+     },
+     "missing": {
+      "type": "array"
+     },
+     "addedCount": {
+      "type": "integer"
+     },
+     "reloadedCount": {
+      "type": "integer"
+     },
+     "missingCount": {
+      "type": "integer"
+     },
+     "tileDefinitionFiles": {
+      "type": "integer"
+     },
+     "tilesetCount": {
+      "type": "integer"
+     },
+     "tilesDirectory": {
+      "type": "string"
+     },
+     "elapsedMs": {
+      "type": "integer"
+     }
+    }
+   },
+   "implemented": []
+  },
+  {
+   "name": "tileset.reload",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Mesmo que tiles.reload.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "all": {
+      "type": "boolean"
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "dryRun": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object"
+   },
+   "implemented": []
+  },
+  {
+   "name": "tiles.rescan",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Mesmo que tiles.reload.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "all": {
+      "type": "boolean"
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "dryRun": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object"
+   },
+   "implemented": []
+  },
+  {
+   "name": "tileset.rescan",
+   "editors": [
+    "tilezed",
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 1,
+   "description": "Mesmo que tiles.reload.",
+   "params": {
+    "type": "object",
+    "properties": {
+     "all": {
+      "type": "boolean"
+     },
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "dryRun": {
+      "type": "boolean"
+     },
+     "doc": {
+      "type": "string",
+      "description": "Caminho do documento alvo. Padrão: ativo"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "result": {
+    "type": "object"
+   },
+   "implemented": []
+  },
+  {
    "name": "events.subscribe",
    "editors": [
     "tilezed",

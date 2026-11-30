@@ -154,3 +154,34 @@ When on, the area of each `edited` event flashes on the map for `ms`.
   `setControlArea()`, `saveSession()`, `setSessionHandlers()`, `addAlias(alias, target)` (copy of a
   method under a second name, description "Same as <target>."); signals `edited`, `progress`,
   `stepWaiting`, `stepModeChanged`, `cancelled`.
+
+## Token e inbox fixos (a API volta sozinha)
+
+O app escolhe o token nesta ordem:
+
+1. `PZBRIDGE_TOKEN`
+2. `PZBRIDGE_TOKEN_FILE` (arquivo com o token)
+3. `config.json` → `tokenFile`, depois `token`
+4. `%APPDATA%\pzbridge\token` (criado se faltar)
+
+| O quê | Como |
+|---|---|
+| Lembrar | Token e inbox vindos do ambiente vão para `%APPDATA%\pzbridge\config.json`. O próximo início (reinício, atalho, duplo clique) usa os mesmos. `PZBRIDGE_NO_REMEMBER=1` desliga. |
+| Gravar sem ambiente | `app.setBridge {"tokenFile": "...\\.pzbridge\\token", "inbox": "...\\work\\pzed_inbox"}` ou `pzed bridge --token-file ... --inbox-dir ...` |
+| Ver | `app.bridge` / `pzed bridge` (nunca mostra o token) |
+| Porta ocupada | O app tenta de novo a cada 1 s (1 min), depois a cada 10 s. A inbox liga mesmo sem a porta. |
+| `app.restart` | Fecha a porta e a inbox antes, passa token/inbox ao processo novo e o novo espera o antigo fechar. |
+
+O arquivo de descoberta (`<editor>.json`) traz `tokenFile` e `inbox`; o `pzed` lê o token por lá também.
+
+## Recarregar folhas sem reiniciar
+
+`tiles.reload` (apelidos `tiles.rescan`, `tileset.reload`, `tileset.rescan`), `pzed reload`, ou menu **Tools → Reload Tiles**.
+
+1. PNG novo na pasta Tiles (ou `2x`, subpastas, `*.pack`): entra no catálogo e na paleta.
+2. Folha alterada desde a última leitura: recarrega do disco. `all=true` recarrega todas; `names=[...]` força algumas.
+3. Folha faltando: procura de novo.
+4. `.tiles` (propriedades): relidos.
+
+`Tilesets.txt` não muda. Resposta: `added`, `reloaded`, `missing`, contagens e `elapsedMs`.
+

@@ -98,8 +98,9 @@ void registerWorldEdPathMethods(Server *s, std::function<QStringList()> reopenAr
             reopened = reopenArguments();
         kept += reopened;
         if (!ctx.dryRun) {
-            QTimer::singleShot(200, qApp, [kept]() {
-                if (QProcess::startDetached(QCoreApplication::applicationFilePath(), kept))
+            QTimer::singleShot(200, qApp, [s, kept]() {
+                // Same token and inbox for the new instance; port freed first.
+                if (s->startReplacement(kept))
                     QCoreApplication::exit(0);
             });
         }

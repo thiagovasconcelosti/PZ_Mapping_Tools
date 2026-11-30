@@ -3,6 +3,7 @@
 #include "pzbridgedock.h"
 #include "pzbridgeserver.h"
 #include "pathsbridge.h"
+#include "tilesreloadbridge.h"
 #include "tilezedbridgeutil.h"
 #include "tilezeddata.h"
 #include "tilezedground.h"
@@ -1055,6 +1056,8 @@ PzBridge::Server *startTileZedBridge(MainWindow *window)
     });
     registerMethods(server);
     PzBridge::registerPathMethods(server);
+    PzBridge::registerTilesReloadMethods(server);
+    PzBridge::addTilesReloadAction(window);
     registerLiveMethods(server);
     // selection.changed event (debounced while the person drags).
     QTimer *selectionTimer = new QTimer(server);

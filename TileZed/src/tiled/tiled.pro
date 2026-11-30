@@ -35,8 +35,8 @@ QT += svg
 
 INCLUDEPATH += $$top_srcdir/../shared
 include($$PWD/../../../shared/pzbridge/pzbridge.pri)
-SOURCES += tilezedbridge.cpp buildingedbridge.cpp pathsbridge.cpp
-HEADERS += tilezedbridge.h buildingedbridge.h pathsbridge.h
+SOURCES += tilezedbridge.cpp buildingedbridge.cpp pathsbridge.cpp tilesreloadbridge.cpp
+HEADERS += tilezedbridge.h buildingedbridge.h pathsbridge.h tilesreloadbridge.h
 SOURCES += tilezedlive.cpp
 HEADERS += tilezedlive.h
 SOURCES += buildingedbridge2.cpp buildingedbridge_more.cpp

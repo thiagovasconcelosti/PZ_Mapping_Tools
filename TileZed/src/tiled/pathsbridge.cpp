@@ -90,11 +90,14 @@ void registerPathMethods(Server *s)
                 sessionSaved = s->saveSession();
             else
                 QFile::remove(Server::sessionFilePath(s->editor()));
-            QTimer::singleShot(200, qApp, []() {
+            QTimer::singleShot(200, qApp, [s]() {
                 QStringList args = QCoreApplication::arguments();
                 if (!args.isEmpty())
                     args.removeFirst();
-                if (QProcess::startDetached(QCoreApplication::applicationFilePath(), args))
+                // Frees the port, stops the inbox and hands the same token
+                // and inbox to the new instance (it also finds them in
+                // config.json and retries the port while this one closes).
+                if (s->startReplacement(args))
                     QCoreApplication::exit(0);
             });
         }

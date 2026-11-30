@@ -160,13 +160,37 @@ m("view.highlight", TZ, "Pisca a área que cada chamada mudou (ligado por padrã
   {"enabled": BOOL, "ms": {"type": "integer", "minimum": 100, "maximum": 10000}}, result=obj(enabled=BOOL, ms=INT))
 m("app.paths", ["tilezed", "buildinged"], "Pastas compartilhadas (Tiles, catálogos de config, jogo) e se são válidas.",
   result=obj(config=STR, configValid=BOOL, tiles=STR, tilesValid=BOOL, game=STR, gameValid=BOOL, settingsFile=STR))
-m("app.setPaths", ["tilezed", "buildinged"], "Define as pastas compartilhadas. Tiles/config valem após app.restart.",
+m("app.setPaths", ["tilezed", "buildinged"], "Define as pastas compartilhadas. Tiles/config valem após app.restart (folhas novas na mesma pasta: tiles.reload).",
   {"tiles": STR, "config": STR, "game": STR, "dryRun": BOOL},
   result=obj(restartRequired=BOOL, tiles=STR, tilesValid=BOOL))
 m("app.restart", ["tilezed", "buildinged"], "Reinicia o editor e reabre os documentos com a câmera. "
   "Recusa com alterações não salvas, salvo force.",
   {"force": BOOL, "reopen": {"type": "boolean", "description": "Reabrir docs e câmera (padrão true)"}, "dryRun": BOOL},
   result=obj(restarting=BOOL, sessionSaved=BOOL))
+m("app.bridge", ALL, "De onde a API tira token e inbox agora e o que o próximo início vai usar (config.json).",
+  result=obj(port=INT, listening=BOOL, listenRetries=INT, tokenSource=STR, tokenFile=STR, inbox=STR,
+             configFile=STR, config={"type": "object"}))
+m("app.setBridge", ALL, "Grava token fixo (arquivo) e inbox usados em todo início dos editores (config.json), "
+  "para a API voltar sozinha depois de qualquer reinício.",
+  {"tokenFile": {"type": "string", "description": "Arquivo do token; \"\" esquece"},
+   "inbox": {"type": "string", "description": "Pasta da inbox; \"\" desliga"},
+   "applyNow": {"type": "boolean", "description": "Vale já neste editor (padrão true)"}, "dryRun": BOOL},
+  result=obj(tokenSource=STR, tokenFile=STR, inbox=STR, config={"type": "object"}))
+m("tiles.reload", ["tilezed", "buildinged"], "Relê as pastas Tiles sem reiniciar: folhas PNG novas entram, "
+  "folhas alteradas desde a última leitura (ou todas / as citadas) recarregam, faltantes são procuradas de novo "
+  "e os .tiles (propriedades) são relidos. Tilesets.txt não muda.",
+  {"all": {"type": "boolean", "description": "Recarrega todas as folhas (padrão false)"},
+   "names": {"type": "array", "items": STR, "description": "Folhas a recarregar mesmo sem mudança de data"},
+   "dryRun": BOOL},
+  result=obj(added={"type": "array"}, reloaded={"type": "array"}, missing={"type": "array"},
+             addedCount=INT, reloadedCount=INT, missingCount=INT, tileDefinitionFiles=INT,
+             tilesetCount=INT, tilesDirectory=STR, elapsedMs=INT))
+m("tileset.reload", ["tilezed", "buildinged"], "Mesmo que tiles.reload.",
+  {"all": BOOL, "names": {"type": "array", "items": STR}, "dryRun": BOOL})
+m("tiles.rescan", ["tilezed", "buildinged"], "Mesmo que tiles.reload.",
+  {"all": BOOL, "names": {"type": "array", "items": STR}, "dryRun": BOOL})
+m("tileset.rescan", ["tilezed", "buildinged"], "Mesmo que tiles.reload.",
+  {"all": BOOL, "names": {"type": "array", "items": STR}, "dryRun": BOOL})
 m("events.subscribe", ALL, "Recebe eventos na conexão (notificações 'event').",
   {"types": {"type": "array", "items": {"type": "string",
                                          "enum": EVENT_TYPES}}},

@@ -45,6 +45,8 @@
 #include <QEventLoop>
 #include <QIcon>
 #include <QTimer>
+#include <QThread>
+#include <QElapsedTimer>
 #include <QtPlugin>
 
 #ifdef STATIC_BUILD
@@ -198,6 +200,15 @@ int main(int argc, char *argv[])
         return 0;
     if (commandLine.quit)
         return 0;
+    if (qEnvironmentVariable("PZBRIDGE_REPLACING") == QLatin1String("1")) {
+        // Started by app.restart: the old instance is closing. Wait for it
+        // instead of handing the files to it (and exiting with it).
+        qunsetenv("PZBRIDGE_REPLACING");
+        QElapsedTimer waited;
+        waited.start();
+        while (a.isRunning() && waited.elapsed() < 20000)
+            QThread::msleep(200);
+    }
     if (buildingEditorMode && a.isRunning()) {
         const QStringList fileNames = commandLine.filesToOpen();
         bool delivered = fileNames.isEmpty()
