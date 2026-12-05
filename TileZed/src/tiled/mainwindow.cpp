@@ -3268,8 +3268,22 @@ void MainWindow::ApplyScriptChanges(MapDocument *doc, const QString &undoText, L
             // This is a new layer.
             Q_ASSERT(ll->mClone);
             Layer *newLayer = ll->mClone->clone();
-            int index = mMap->mLayers.indexOf(ll);
-            qDebug() << "add layer" << newLayer->name() << "at" << index;
+            // The map keeps layers grouped by level (MapLevel). The script
+            // appends new layers at the end of its flat list, which is the
+            // wrong place for a level that is not the last one and made
+            // Map::insertLayer write past that level's list (crash). Put the
+            // new layer after the last layer of its level instead.
+            int index = 0;
+            {
+                Map *map = doc->map();
+                const int level = newLayer->level();
+                for (MapLevel *mapLevel : map->mapLevels()) {
+                    if (mapLevel->level() > level)
+                        break;
+                    index += mapLevel->layerCount();
+                }
+            }
+            qDebug() << "add layer" << newLayer->name() << "level" << newLayer->level() << "at" << index;
             us->push(new AddLayer(doc, index, newLayer));
         }
     }

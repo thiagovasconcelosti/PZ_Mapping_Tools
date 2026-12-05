@@ -266,7 +266,8 @@ void Map::insertLayer(int index, Layer *layer)
     int count = 0;
     for (MapLevel *mapLevel2 : mapLevels()) {
         if (mapLevel2 == mapLevel) {
-            mapLevel->insertLayer(index - count, layer);
+            // Never insert outside this level's own list.
+            mapLevel->insertLayer(qBound(0, index - count, mapLevel->layerCount()), layer);
             return;
         }
         count += mapLevel2->layerCount();
