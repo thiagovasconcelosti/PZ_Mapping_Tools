@@ -2,7 +2,7 @@
 
 Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via teste do CI). Detalhes de params e exemplos: `tilezed`/`ground.md`, `data.md`, `buildinged.md`, `worlded.md`, `core.md` nesta pasta.
 
-## TileZed (porta 47801): 125 métodos
+## TileZed (porta 47801): 126 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -67,6 +67,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `object.remove` | sim | Remove a map object by index or name, or every object of a type with all:true. One undo step. |
 | `objectgroup.add` | sim | Add an object group, e.g. 0_Zones. One undo step. |
 | `objectgroup.list` |  | Object groups (zones, RoomDefs, lots) of the active map. |
+| `pack.create` |  | Create a .pack (no dialog) from folders of images: tilesheets or single images. Same as Tools > Create .pack. |
 | `props.get` |  | Custom properties of the map, a layer, a tile (.tmx) or a tile in a .tiles file. |
 | `props.set` | sim | Set or remove custom properties (map/layer/tile: one undo step; tiledef: writes the .tiles file). |
 | `queue.cancel` |  | Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests. |
@@ -132,7 +133,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.path` | sim | Walls along a path of grid-line vertices. Walls only use the West and North pieces (a wall on the south or east side of a cell goes on the neighbor cell), NorthWest where two meet in a cell and the SouthEast post where they meet at a cell corner. Joins existing walls of the same style. One undo step. |
 | `wall.rect` | sim | Walls around a room rectangle using one wall style (West, North, NorthWest corner, SouthEast pillar). |
 
-## BuildingEd (porta 47802): 105 métodos
+## BuildingEd (porta 47802): 107 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -188,6 +189,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `floor.remove` | sim | Remove a floor (Remove Current Floor). Default: the current floor. |
 | `floor.select` |  | Show and edit a floor. |
 | `furniture.add` | sim | Place furniture from furniture.list (group + index + orient). |
+| `furniture.create` |  | Add a furniture item (tiles per orientation) to a group, created if missing. Writes BuildingFurniture.txt. |
 | `furniture.list` |  | Furniture groups, or the items of one group. |
 | `grime.paint` | sim | Paint grime (Floor Grime / wall grime tiles) over x,y,w,h; empty tile or erase=true erases. |
 | `object.delete` | sim | Delete an object by index (object.list) on a floor. |
@@ -221,6 +223,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `template.fromBuilding` | sim | Create a template from the open building's tiles and rooms (Template From Building) and save the templates file. |
 | `template.list` |  | Building templates. |
 | `template.save` |  | Write the templates to BuildingTemplates.txt, or export them to path. |
+| `tiles.addEntry` |  | Add a tile to a BuildingTiles category (walls, floors, doors...). Writes BuildingTiles.txt. |
 | `tiles.categories` |  | Building tile categories. |
 | `tiles.list` |  | Entries of one tile category (use the name or #index in other calls). |
 | `tiles.paint` | sim | Same as btile.paint. |
@@ -242,7 +245,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `wall.add` | sim | Free-standing wall from x,y along dir (W = horizontal edge, N = vertical edge). |
 | `window.add` | sim | Place a window on a wall edge. |
 
-## WorldEd (porta 47803): 69 métodos
+## WorldEd (porta 47803): 77 métodos
 
 | Método | Muda o mapa | O que faz |
 |---|---|---|
@@ -259,8 +262,11 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `app.setPaths` |  | Set shared paths for all three editors. Tiles changes apply after app.restart. |
 | `auth` |  | Authenticate the connection. Must be the first message. |
 | `batch` | sim | Run many commands in one call and one undo step. |
+| `bmp.add` | sim | Add a world BMP image at a cell; create:true writes a new black image (and _veg). One undo step. |
 | `bmp.list` |  | World BMP images (BMP To TMX sources): file, cells covered, vegetation image. |
 | `bmp.paint` | sim | Paint pixels of the world BMP covering a cell (rect and/or points, cell squares) with a color or a Rules.txt type (label, alias or tile). Undoable. |
+| `bmp.remove` | sim | Remove a world BMP image from the world (the file stays). Undoable. |
+| `bmp.toTmx` | sim | BMP To TMX with no dialog: build each cell .tmx from the BMP images, Rules.txt and Blends.txt; links the maps to the cells. |
 | `buildings.toPng` |  | Buildings To PNG: image of the world with buildings, water, trees, zones, BMP images. |
 | `cell.edit` |  | Open a cell for editing (its own tab). |
 | `cell.info` |  | One cell: map, lots, objects, properties. |
@@ -277,6 +283,7 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `lot.place` | sim | Place a .tbx/.tmx as a lot in a cell at local square x,y and level. |
 | `lot.remove` | sim | Remove a lot by group+index, or every lot of a path. One undo step. |
 | `lots.generate` | sim | Generate Lots (.lotheader/.lotpack/chunkdata) with no dialog. Settings changes are one undo step. Returns the files written, failures and summary. |
+| `lua.write` |  | Write spawnpoints.lua, objects.lua or the room tones Lua now, with no dialog. |
 | `mod.export` | sim | Export Complete Mod (8x8): mod folder, mod.info, map.info, lots and fishing zones, no dialog. |
 | `queue.cancel` |  | Stop the running batch between two items (it answers Cancelled and is undone) and drop the queued requests. |
 | `queue.pause` |  | Hold the queue: queued requests, and the running batch between two items, wait until queue.resume. |
@@ -288,9 +295,11 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `road.list` |  | Roads of the world, plus the road tiles and traffic lines from Roads.txt. |
 | `road.remove` | sim | Remove a road. |
 | `spawn.add` | sim | Add a player spawn point (SpawnPoint object, 1x1) with professions. |
+| `spawnmap.paint` | sim | Paint zombie density (0-255, one pixel per chunk) on the zombie spawn map. Undoable. |
 | `street.list` |  | Street names of the active world. |
 | `street.name` | sim | Street names (streets.xml, saved with world.save): add a named polyline, rename/reshape one (index or oldName), or remove it. |
 | `tiles.replace` | sim | Tiles From -> To in the TMX of every cell (or the listed cells): from/to/layers, or a FromTo rulesFile. Rewrites the .tmx files; undo restores them. |
+| `tmx.toBmp` | sim | TMX To BMP with no dialog: rewrite the world BMP images from the cells .tmx. |
 | `undo.begin` |  | Group every following call into one undo step until undo.end. |
 | `undo.end` |  | Close the group opened by undo.begin. |
 | `undo.history` |  | Undo stack entries of the active document. |
@@ -304,11 +313,13 @@ Gerado de `tools/pzed/schema/pzbridge.schema.json` (lista real de cada app, via 
 | `view.zoom` |  | Set the zoom scale (1 = 100%). |
 | `world.createImage` |  | Create World Image (PNG of the game map) from generated lots and MapToPNG.txt. |
 | `world.info` |  | Active world: size, grid format, Generate Lots settings, counts, object types/groups. |
+| `world.luaFiles` | sim | Get or set the Lua files the world writes (spawnpoints.lua, objects.lua, room tones). Undoable. |
 | `world.new` |  | Create a world (grid of cells) and save it at path (.pzw). |
 | `world.open` |  | Open a .pzw world (or switch to it if already open). |
 | `world.resize` | sim | Resize the world grid (cells). Cells cut off keep their content in undo. |
 | `world.save` |  | Save the active world, optionally to a new .pzw path. Also writes streets.xml and the Lua exports set in the world. |
 | `worldmap.generate` | sim | InGameMap: Generate Building/Tree/Water/Road features for all or some cells (one undo step). |
+| `worldmap.pyramid` |  | Create an image pyramid .zip (spawnSelectImagePyramid.zip) from a PNG of the whole world. |
 | `worldmap.write` |  | Write Worldmap (worldmap.xml + .bin, non-forest features) and optionally Worldmap-Forest into outDir. |
 | `zone.add` | sim | Add a world object (zone) to a cell: type/group, rect or points, level, properties. |
 | `zone.edit` | sim | Change a world object: type, group, name, rect or points, level, properties. |

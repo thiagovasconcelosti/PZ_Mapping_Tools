@@ -32,6 +32,7 @@
 #include "renamelayer.h"
 #include "resizemapobject.h"
 #include "roomdefecator.h"
+#include "texturepacker.h"
 #include "tiledeffile.h"
 #include "tilemetainfomgr.h"
 #include "tilesetmanager.h"
@@ -4060,6 +4061,57 @@ void registerViewMethods(Server *s)
     });
 }
 
+void registerPackMethods(Server *s)
+{
+    s->addMethod(L("pack.create"), L("Create a .pack (no dialog) from folders of images: tilesheets (cut into tiles, named sheet_N) "
+                                     "or single images. Same as Tools > Create .pack. Writes the file; not undoable."), false,
+                 schemaObject(props({{"pack", T("string", "Output .pack (absolute)")},
+                                     {"inputs", T("array", "[{path, tilesheets:true, tileW:128, tileH:256}, ...] or folder strings")},
+                                     {"pageSize", T("integer", "512, 1024 (default), 2048, 4096 or 8192")},
+                                     {"scale50", T("boolean", "Pack at half size (1x pack from 2x images)")},
+                                     {"tileDefs", T("array", ".tiles files that decide tile offsets (default the app's)")}}),
+                              req({"pack", "inputs"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        TexturePackSettings settings;
+        settings.mPackFileName = QDir::fromNativeSeparators(p.value(L("pack")).toString().trimmed());
+        if (settings.mPackFileName.isEmpty() || QFileInfo(settings.mPackFileName).isRelative())
+            throw Error(InvalidParams, QStringLiteral("pack must be an absolute path"));
+        if (!settings.mPackFileName.endsWith(L(".pack"), Qt::CaseInsensitive))
+            settings.mPackFileName += L(".pack");
+        for (const QJsonValue &v : p.value(L("inputs")).toArray()) {
+            TexturePackSettings::Directory d;
+            const QJsonObject o = v.isString() ? QJsonObject{{L("path"), v.toString()}} : v.toObject();
+            d.mPath = QDir::fromNativeSeparators(o.value(L("path")).toString().trimmed());
+            if (d.mPath.isEmpty() || !QFileInfo(d.mPath).isDir())
+                throw Error(NotFound, QStringLiteral("Input folder not found: %1").arg(QDir::toNativeSeparators(d.mPath)));
+            d.mImagesAreTilesheets = o.value(L("tilesheets")).toBool(true);
+            d.mCustomTileSize = QSize(o.value(L("tileW")).toInt(0), o.value(L("tileH")).toInt(0));
+            settings.mInputImageDirectories += d;
+        }
+        if (settings.mInputImageDirectories.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("inputs is empty"));
+        const int page = p.value(L("pageSize")).toInt(1024);
+        if (page != 512 && page != 1024 && page != 2048 && page != 4096 && page != 8192)
+            throw Error(InvalidParams, QStringLiteral("pageSize must be 512, 1024, 2048, 4096 or 8192"));
+        settings.mOutputImageSize = QSize(page, page);
+        settings.mScale50 = p.value(L("scale50")).toBool(false);
+        settings.padding = 2;
+        for (const QJsonValue &v : p.value(L("tileDefs")).toArray())
+            settings.mTileDefFiles += QDir::fromNativeSeparators(v.toString());
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Pack %1 folder(s) into %2").arg(settings.mInputImageDirectories.size())
+                                .arg(QDir::toNativeSeparators(settings.mPackFileName)));
+        QDir().mkpath(QFileInfo(settings.mPackFileName).absolutePath());
+        TexturePacker packer;
+        if (!packer.pack(settings))
+            throw Error(InternalError, QStringLiteral("Could not create the .pack: %1").arg(packer.errorString()));
+        QJsonObject r;
+        r.insert(L("pack"), QDir::toNativeSeparators(settings.mPackFileName));
+        r.insert(L("bytes"), double(QFileInfo(settings.mPackFileName).size()));
+        return r;
+    });
+}
+
 }
 
 namespace PzBridge {
@@ -4078,6 +4130,7 @@ void registerDataMethods(Server *s)
     registerMapMethods(s);
     registerCheckMethods(s);
     registerViewMethods(s);
+    registerPackMethods(s);
 }
 
 QImage captureChangedView(const QJsonObject &params)

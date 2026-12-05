@@ -5669,6 +5669,28 @@
    ]
   },
   {
+   "name": "bmp.add",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
    "name": "bmp.fill",
    "editors": [
     "tilezed"
@@ -5846,6 +5868,50 @@
    "generated": "app",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "bmp.remove",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "bmp.toTmx",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
    ]
   },
   {
@@ -6765,6 +6831,28 @@
    ]
   },
   {
+   "name": "furniture.create",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
    "name": "ground.styles",
    "editors": [
     "tilezed"
@@ -7091,6 +7179,28 @@
    "generated": "app",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "lua.write",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
    ]
   },
   {
@@ -7620,6 +7730,28 @@
     "type": "object"
    },
    "generated": "app",
+   "implemented": [
+    "tilezed"
+   ]
+  },
+  {
+   "name": "pack.create",
+   "editors": [
+    "tilezed"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
    "implemented": [
     "tilezed"
    ]
@@ -8882,6 +9014,28 @@
    ]
   },
   {
+   "name": "spawnmap.paint",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
    "name": "stamp.list",
    "editors": [
     "tilezed"
@@ -9410,6 +9564,28 @@
    ]
   },
   {
+   "name": "tiles.addEntry",
+   "editors": [
+    "buildinged"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "buildinged"
+   ]
+  },
+  {
    "name": "tiles.categories",
    "editors": [
     "buildinged"
@@ -9543,6 +9719,28 @@
    "generated": "app",
    "implemented": [
     "tilezed"
+   ]
+  },
+  {
+   "name": "tmx.toBmp",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
    ]
   },
   {
@@ -9792,6 +9990,28 @@
    ]
   },
   {
+   "name": "world.luaFiles",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
    "name": "world.save",
    "editors": [
     "worlded"
@@ -9840,6 +10060,28 @@
     "type": "object"
    },
    "generated": "app",
+   "implemented": [
+    "worlded"
+   ]
+  },
+  {
+   "name": "worldmap.pyramid",
+   "editors": [
+    "worlded"
+   ],
+   "mutates": false,
+   "phase": 2,
+   "description": "Gerado do código/docs do app; veja app.methods.",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": true
+   },
+   "result": {
+    "type": "object"
+   },
+   "generated": "source",
    "implemented": [
     "worlded"
    ]

@@ -252,3 +252,12 @@ Params: `scale` (1 = 100%). Applies to the views that show the building. Returns
 
 Same method, second name: `export.tmx` = `building.exportTmx`, `export.binary` = `building.exportBinary`,
 `roofCorner.add` = `roof.add` (corner types `CornerInner*`, `CornerOuter*`, `CornerSlope30*`), `tiles.paint` = `btile.paint`.
+
+## Own tiles and furniture in the catalogues
+
+`tiles.addEntry {category, tile}` adds a tile (e.g. `my_walls_01_0`) to a
+BuildingTiles category and writes BuildingTiles.txt. `furniture.create {group,
+tiles:{W,N,E,S: "sheet_N" or rows [["a_0","a_1"]]}, layer?, corners?}` adds a
+furniture item and writes BuildingFurniture.txt. Neither is undoable (they
+change the shared catalogues, like the Tiles dialog). Load new sheets first with
+`tiles.reload`.

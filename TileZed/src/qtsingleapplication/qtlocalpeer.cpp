@@ -41,6 +41,8 @@
 
 #include "qtlocalpeer.h"
 #include <QCoreApplication>
+#include <QDir>
+#include <QStandardPaths>
 #include <QDataStream>
 #include <QRegularExpression>
 #include <QTime>
@@ -101,7 +103,20 @@ QtLocalPeer::QtLocalPeer(QObject* parent, const QString &appId)
                        + QLatin1Char('/') + socketName
                        + QLatin1String("-lockfile");
     lockFile.setFileName(lockName);
-    lockFile.open(QIODevice::ReadWrite);
+    if (!lockFile.open(QIODevice::ReadWrite)) {
+        // A lock file left read-only or owned by another account makes every
+        // start look like a second instance. Say why, then use a lock file in
+        // the user's own app data folder instead.
+        qWarning("QtLocalPeer: could not open %s (%s)", qPrintable(QDir::toNativeSeparators(lockName)),
+                 qPrintable(lockFile.errorString()));
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+                + QLatin1String("/pztools-singleapp");
+        QDir().mkpath(dir);
+        lockFile.setFileName(dir + QLatin1Char('/') + socketName + QLatin1String("-lockfile"));
+        if (!lockFile.open(QIODevice::ReadWrite))
+            qWarning("QtLocalPeer: could not open %s either (%s)",
+                     qPrintable(QDir::toNativeSeparators(lockFile.fileName())), qPrintable(lockFile.errorString()));
+    }
 }
 
 
@@ -109,6 +124,11 @@ QtLocalPeer::QtLocalPeer(QObject* parent, const QString &appId)
 bool QtLocalPeer::isClient()
 {
     if (lockFile.isLocked())
+        return false;
+
+    // No usable lock file: we cannot tell if another instance runs, so act
+    // as the only one rather than handing files to nobody.
+    if (!lockFile.isOpen())
         return false;
 
     if (!lockFile.lock(SharedTools::QtLockedFile::WriteLock, false))

@@ -348,3 +348,8 @@ Params: `before`, `after`, `path` (writes the PNG there; otherwise the PNG comes
 ```json
 {"method":"view.diff","params":{"before":"C:/tmp/before.json","after":"C:/tmp/after.json","path":"C:/tmp/diff.png"}}
 ```
+
+## .pack
+
+`pack.create {pack, inputs:[{path, tilesheets?:true, tileW?, tileH?}], pageSize?:1024, scale50?, tileDefs?}`
+builds a .pack like Tools > Create .pack (no dialog). Writes the file; not undoable.

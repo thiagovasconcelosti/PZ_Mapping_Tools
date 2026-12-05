@@ -221,9 +221,12 @@ int main(int argc, char *argv[])
                 : true;
         for (const QString &fileName : fileNames)
             delivered = a.sendMessage(fileName) && delivered;
-        if (!delivered)
-            qWarning() << "BuildingEd could not contact the running instance.";
-        return delivered ? 0 : 1;
+        if (delivered)
+            return 0;
+        // A stale or unreadable single-instance lock makes isRunning() true
+        // with nobody listening: open this instance instead of exiting.
+        qWarning() << "BuildingEd could not contact the running instance;"
+                      " opening a new one.";
     }
     if (!FirstLaunchDialog::ensureSharedPaths())
         return 0;
@@ -288,9 +291,13 @@ int main(int argc, char *argv[])
             qInfo() << "TileZed is already open: sending the files to it and"
                        " exiting (set PZTOOLS_NEW_INSTANCE=1 for a separate"
                        " instance)" << commandLine.filesToOpen();
+            bool delivered = true;
             foreach (const QString &fileName, commandLine.filesToOpen())
-                a.sendMessage(fileName);
-            return 0;
+                delivered = a.sendMessage(fileName) && delivered;
+            if (delivered)
+                return 0;
+            qWarning() << "TileZed could not contact the running instance;"
+                          " opening a new one.";
         }
     }
 #endif

@@ -13,6 +13,8 @@
 #include "BuildingEditor/buildingtiles.h"
 #include "BuildingEditor/buildingtmx.h"
 #include "BuildingEditor/buildingundoredo.h"
+#include "BuildingEditor/furnituregroups.h"
+#include "buildingtilesfile.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -23,6 +25,7 @@
 #include <QJsonDocument>
 #include <QSet>
 #include <QTcpSocket>
+#include <QScopedPointer>
 #include <QUndoStack>
 
 using namespace BuildingEditor;
@@ -541,6 +544,119 @@ void registerBuildingMoreMethods(Server *s)
         r.insert(L("level"), to);
         r.insert(L("floors"), b->floorCount());
         r.insert(L("objects"), floor->objectCount());
+        return r;
+    });
+
+    // ---- catalogues: add your own tiles and furniture (writes BuildingTiles.txt / BuildingFurniture.txt)
+    s->addMethod(L("tiles.addEntry"), L("Add a tile (e.g. my_sheet_0) to a BuildingTiles category (exterior_walls, floors, doors...). "
+                                        "Writes BuildingTiles.txt; not undoable. Returns the entry index."), false,
+                 schemaObject(props({{"category", T("string", "Category name from tiles.categories")},
+                                     {"tile", T("string", "First tile of the entry, sheet_N")}}), req({"category", "tile"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        BuildingTilesMgr *mgr = BuildingTilesMgr::instance();
+        BuildingTileCategory *cat = mgr->category(stringParam(p, "category"));
+        if (!cat)
+            throw Error(NotFound, QStringLiteral("Unknown category (see tiles.categories)"));
+        const QString tile = stringParam(p, "tile").trimmed();
+        QString sheet;
+        int index = -1;
+        if (!BuildingTilesMgr::parseTileName(tile, sheet, index))
+            throw Error(InvalidParams, QStringLiteral("tile must look like sheet_N"));
+        BuildingTileEntry *entry = cat->createEntryFromSingleTile(tile);
+        if (!entry)
+            throw Error(InvalidParams, QStringLiteral("Could not make an entry from %1").arg(tile));
+        if (BuildingTileEntry *same = cat->findMatch(entry)) {
+            delete entry;
+            QJsonObject r;
+            r.insert(L("index"), cat->indexOf(same));
+            r.insert(L("existed"), true);
+            return r;
+        }
+        if (ctx.dryRun) {
+            delete entry;
+            return dryRunResult(QStringLiteral("Add %1 to %2").arg(tile, cat->name()));
+        }
+        cat->insertEntry(cat->entryCount(), entry);
+        BuildingTilesFile file;
+        if (!file.write(mgr->txtPath(), mgr->revision() + 1, mgr->sourceRevision(), mgr->categories().toVector()))
+            throw Error(InternalError, QStringLiteral("Could not write BuildingTiles.txt: %1").arg(file.errorString()));
+        mgr->setRevision(mgr->revision() + 1);
+        QJsonObject r;
+        r.insert(L("index"), cat->indexOf(entry));
+        r.insert(L("file"), QDir::toNativeSeparators(mgr->txtPath()));
+        return r;
+    });
+
+    s->addMethod(L("furniture.create"), L("Add a furniture item to a group (created if missing). tiles: {W,N,E,S,...: \"sheet_N\" "
+                                          "or rows [[\"a_0\",\"a_1\"],[...]]}. Writes BuildingFurniture.txt; not undoable."), false,
+                 schemaObject(props({{"group", T("string")}, {"tiles", T("object", "Orientation -> tile name or rows of tile names")},
+                                     {"layer", T("string", "Furniture (default), Walls, WallOverlay, WallFurniture, Frames, Doors, Roof, FloorFurniture")},
+                                     {"corners", T("boolean", "Item has SW/NW/NE/SE corner pieces")}}),
+                              req({"group", "tiles"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        FurnitureGroups *groups = FurnitureGroups::instance();
+        const QString label = stringParam(p, "group").trimmed();
+        if (label.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("group must not be empty"));
+        const QJsonObject tiles = p.value(L("tiles")).toObject();
+        if (tiles.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("tiles is empty"));
+        static const char *names[] = {"W", "N", "E", "S", "SW", "NW", "NE", "SE"};
+        QScopedPointer<FurnitureTiles> ft(new FurnitureTiles(boolParam(p, "corners", false)));
+        const QString layer = stringParam(p, "layer", QStringLiteral("Furniture"));
+        const FurnitureTiles::FurnitureLayer fl = FurnitureTiles::layerFromString(layer);
+        if (fl == FurnitureTiles::InvalidLayer)
+            throw Error(InvalidParams, QStringLiteral("Unknown layer %1").arg(layer));
+        ft->setLayer(fl);
+        for (auto it = tiles.begin(); it != tiles.end(); ++it) {
+            int orient = -1;
+            for (int k = 0; k < FurnitureTile::OrientCount; ++k)
+                if (it.key().compare(L(names[k]), Qt::CaseInsensitive) == 0)
+                    orient = k;
+            if (orient < 0)
+                throw Error(InvalidParams, QStringLiteral("Unknown orientation %1 (W, N, E, S, SW, NW, NE, SE)").arg(it.key()));
+            QJsonArray rows;
+            if (it.value().isString())
+                rows.append(QJsonArray{it.value()});
+            else
+                rows = it.value().toArray();
+            FurnitureTile *t = ft->tile(orient);
+            for (int y = 0; y < rows.size(); ++y) {
+                const QJsonArray row = rows.at(y).toArray();
+                for (int x = 0; x < row.size(); ++x) {
+                    const QString name = row.at(x).toString().trimmed();
+                    if (name.isEmpty())
+                        continue;
+                    QString sheet;
+                    int idx;
+                    if (!BuildingTilesMgr::parseTileName(name, sheet, idx))
+                        throw Error(InvalidParams, QStringLiteral("Bad tile name %1").arg(name));
+                    t->setTile(x, y, BuildingTilesMgr::instance()->get(name));
+                }
+            }
+        }
+        if (ft->isEmpty())
+            throw Error(InvalidParams, QStringLiteral("No tile given"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Add furniture to %1").arg(label));
+        FurnitureGroup *group = nullptr;
+        for (FurnitureGroup *g : groups->groups())
+            if (g->mLabel == label)
+                group = g;
+        if (!group) {
+            group = new FurnitureGroup;
+            group->mLabel = label;
+            groups->addGroup(group);
+        }
+        FurnitureTiles *item = ft.take();
+        item->setGroup(group);
+        group->mTiles.append(item);
+        if (!groups->writeTxt())
+            throw Error(InternalError, QStringLiteral("Could not write BuildingFurniture.txt: %1").arg(groups->errorString()));
+        QJsonObject r;
+        r.insert(L("group"), label);
+        r.insert(L("index"), group->mTiles.size() - 1);
+        r.insert(L("file"), QDir::toNativeSeparators(groups->txtPath()));
         return r;
     });
 }

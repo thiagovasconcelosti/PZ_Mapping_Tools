@@ -149,7 +149,32 @@ finished, timedOut, summary, failures, files}`.
 `mapName`, `modName?`, `poster?`, `create42?` (true). Writes
 `<modsRoot>/<modId>/common/media/maps/<mapName>/` lots, `mod.info` in
 `common/` (and `42.0/`), `map.info`, poster and fishing zones. Adds `modDir`,
-`metadataFiles`, `fishingWarnings`.
+`metadataFiles`, `fishingWarnings`, `luaWarnings`.
+Extra params: `description?`, `lots?` (map folders loaded under this one, e.g.
+`["Muldraugh, KY"]`), `fixed2x?` (true), `overwriteInfo?` (false: keep an
+existing map.info/mod.info), `thumb?` (PNG copied as `thumb.png`),
+`spawnPyramidImage?` (PNG of the whole world turned into
+`spawnSelectImagePyramid.zip`), `spawnPoints?` (true: `spawnpoints.lua` from the
+SpawnPoint objects; the game needs it to offer the map), `objects?` (true:
+`objects.lua`, read by the game for zones such as WaterZone, Animal, SpawnOrigin).
+
+## Lua files, BMP <-> TMX, zombie density
+
+| Method | Params | Notes |
+|---|---|---|
+| `world.luaFiles` | `spawnPoints?`, `objects?`, `roomTones?` | Files written on every `world.save` (room tones only by `lua.write`). Empty string turns one off. Undoable. Returns the current files. |
+| `lua.write` | `kind` (`spawnPoints`, `objects`, `roomTones`), `path?` | Writes now, no dialog. |
+| `bmp.add` | `path`, `x`, `y` (cell), `create?`, `w?`, `h?` (cells) | `create` writes a black image and its `_veg` image. Undoable. |
+| `bmp.remove` | `index` | The file stays on disk. |
+| `bmp.toTmx` | `cells?`, `exportDir?`, `rulesFile?`, `blendsFile?`, `mapbaseFile?`, `assignMaps?` (true), `updateExisting?`, `metadataOnly?`, `repairUnknownColors?`, `warnUnknownColors?` | BMP To TMX without the dialog; warnings from closed message boxes come back in `warnings`. |
+| `tmx.toBmp` | `cells?`, `main?`, `vegetation?`, `buildings?`, `buildingsFile?` | TMX To BMP without the dialog. |
+| `spawnmap.paint` | `cell`, `value` (0-255), `x?`,`y?`,`w?`,`h?` (squares in the cell), `path?` | One pixel per chunk. Creates the image if missing and sets it as the world's spawn map. Undoable. |
+| `worldmap.pyramid` | `image`, `path` | Image pyramid .zip from a PNG of the whole world. |
+
+Full flow for a playable map: `world.new` -> `bmp.add {create:true}` ->
+`bmp.paint` -> `bmp.toTmx` -> edit cells in TileZed -> `spawn.add` ->
+`spawnmap.paint` -> `world.save` -> `world.createImage` -> `mod.export
+{spawnPyramidImage, thumb}`.
 
 ```json
 {"method":"lots.generate","params":{"outDir":"C:/maps/MyTown/lots","zombieSpawnMap":"C:/maps/MyTown/spawn.png","createSpawnMap":true}}

@@ -9,6 +9,7 @@
 #include "basegraphicsview.h"
 #include "bmpblender.h"
 #include "bmptotmx.h"
+#include "tmxtobmp.h"
 #include "celldocument.h"
 #include "cellscene.h"
 #include "colorbutton.h"
@@ -41,6 +42,7 @@
 #include "BuildingEditor/buildingtiles.h"
 #include "InGameMap/ingamemapfeaturegenerator.h"
 #include "InGameMap/ingamemapimagedialog.h"
+#include "InGameMap/ingamemapimagepyramidwindow.h"
 #include "InGameMap/ingamemapwriter.h"
 
 #include "layer.h"
@@ -1192,6 +1194,55 @@ bool writeTextIfMissing(const QString &fileName, const QString &text, QStringLis
     *written << nativePath(fileName);
     return true;
 }
+
+bool writeMetadataText(const QString &fileName, const QString &text, bool overwrite, QStringList *written)
+{
+    if (!overwrite)
+        return writeTextIfMissing(fileName, text, written);
+    if (!writeFileBytes(fileName, text.toUtf8()))
+        return false;
+    *written << nativePath(fileName);
+    return true;
+}
+
+int countSpawnPoints(World *world)
+{
+    int n = 0;
+    for (int y = 0; y < world->height(); ++y) {
+        for (int x = 0; x < world->width(); ++x) {
+            for (WorldCellObject *obj : world->cellAt(x, y)->objects()) {
+                if (obj->isSpawnPoint())
+                    ++n;
+            }
+        }
+    }
+    return n;
+}
+
+// World bounds in squares, as Generate Lots places the world in the game.
+QRect worldSquareBounds(World *world)
+{
+    const GenerateLotsSettings settings = world->getGenerateLotsSettings();
+    const int cellSize = world->cellSize();
+    return QRect(settings.worldOrigin.x() * cellSize, settings.worldOrigin.y() * cellSize,
+                 world->width() * cellSize, world->height() * cellSize);
+}
+
+bool writeWorldPyramid(World *world, const QString &imagePath, const QString &outPath, QString *error)
+{
+    QImage image(imagePath);
+    if (image.isNull()) {
+        *error = QStringLiteral("Could not read %1").arg(nativePath(imagePath));
+        return false;
+    }
+    QDir().mkpath(QFileInfo(outPath).absolutePath());
+    return InGameMapImagePyramidWindow::createPyramidZip(image, worldSquareBounds(world), outPath, error,
+                                                        [](const QString &) {
+        qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
+    });
+}
+
+void registerExportMethods(Server *s);
 
 // ---- registration
 
@@ -2374,6 +2425,14 @@ void registerMethods(Server *s)
     modProps.insert(L("mapName"), T("string", "Map folder name under media/maps"));
     modProps.insert(L("poster"), T("string", "poster.png to copy"));
     modProps.insert(L("create42"), T("boolean", "Also write 42.0/ metadata (default true)"));
+    modProps.insert(L("description"), T("string", "map.info description"));
+    modProps.insert(L("lots"), T("array", "Extra map folders this map loads on top of, in map.info lots= lines (e.g. [\"Muldraugh, KY\"])"));
+    modProps.insert(L("fixed2x"), T("boolean", "map.info fixed2x=true (default true)"));
+    modProps.insert(L("overwriteInfo"), T("boolean", "Rewrite map.info and mod.info even if they exist (default false)"));
+    modProps.insert(L("thumb"), T("string", "PNG copied to the map folder as thumb.png (map list picture)"));
+    modProps.insert(L("spawnPyramidImage"), T("string", "PNG of the whole world (e.g. from world.createImage) turned into spawnSelectImagePyramid.zip"));
+    modProps.insert(L("spawnPoints"), T("boolean", "Write spawnpoints.lua from the SpawnPoint objects (default true)"));
+    modProps.insert(L("objects"), T("boolean", "Write objects.lua from the world objects/zones (default true)"));
     s->addMethod(L("mod.export"), L("Export Complete Mod (8x8): mod folder, mod.info, map.info, lots and fishing zones, no dialog."), true,
                  schemaObject(modProps, req({"modsRoot", "modId", "mapName"})),
                  [](const QJsonObject &p, Context &ctx) -> QJsonValue {
@@ -2389,6 +2448,13 @@ void registerMethods(Server *s)
         if (!poster.isEmpty() && !QFileInfo::exists(poster))
             throw Error(NotFound, QStringLiteral("Poster not found: %1").arg(nativePath(poster)));
         const bool create42 = boolParam(p, "create42", true);
+        const bool overwriteInfo = boolParam(p, "overwriteInfo", false);
+        const QString thumb = optionalAbsolutePath(p, "thumb");
+        if (!thumb.isEmpty() && !QFileInfo::exists(thumb))
+            throw Error(NotFound, QStringLiteral("thumb not found: %1").arg(nativePath(thumb)));
+        const QString pyramidImage = optionalAbsolutePath(p, "spawnPyramidImage");
+        if (!pyramidImage.isEmpty() && !QFileInfo::exists(pyramidImage))
+            throw Error(NotFound, QStringLiteral("spawnPyramidImage not found: %1").arg(nativePath(pyramidImage)));
         const QString modDir = QDir(root).filePath(modId);
         const QString mapDir = QDir(modDir).filePath(L("common/media/maps/") + mapName);
         if (ctx.dryRun) {
@@ -2411,7 +2477,7 @@ void registerMethods(Server *s)
             metaDirs << QDir(modDir).filePath(L("42.0"));
         for (const QString &dir : metaDirs) {
             QDir().mkpath(dir);
-            if (!writeTextIfMissing(QDir(dir).filePath(L("mod.info")), modInfo, &written))
+            if (!writeMetadataText(QDir(dir).filePath(L("mod.info")), modInfo, overwriteInfo, &written))
                 throw Error(InternalError, QStringLiteral("Could not write mod.info in %1").arg(nativePath(dir)));
             const QString posterTarget = QDir(dir).filePath(L("poster.png"));
             if (!poster.isEmpty() && !QFileInfo::exists(posterTarget)) {
@@ -2420,8 +2486,55 @@ void registerMethods(Server *s)
                 written << nativePath(posterTarget);
             }
         }
-        if (!writeTextIfMissing(QDir(mapDir).filePath(L("map.info")), QStringLiteral("title=%1\n").arg(mapName), &written))
+        QString mapInfo = QStringLiteral("title=%1\n").arg(mapName);
+        for (const QJsonValue &lot : p.value(L("lots")).toArray()) {
+            const QString name = lot.toString().trimmed();
+            if (!name.isEmpty())
+                mapInfo += QStringLiteral("lots=%1\n").arg(name);
+        }
+        const QString description = stringParam(p, "description", QString()).trimmed();
+        if (!description.isEmpty())
+            mapInfo += QStringLiteral("description=%1\n").arg(QString(description).replace(QLatin1Char('\n'), QLatin1Char(' ')));
+        if (boolParam(p, "fixed2x", true))
+            mapInfo += QStringLiteral("fixed2x=true\n");
+        if (!writeMetadataText(QDir(mapDir).filePath(L("map.info")), mapInfo, overwriteInfo, &written))
             throw Error(InternalError, QStringLiteral("Could not write map.info"));
+        QStringList luaWarnings;
+        if (boolParam(p, "spawnPoints", true)) {
+            if (countSpawnPoints(doc->world()) == 0) {
+                luaWarnings << QStringLiteral("No SpawnPoint object: spawnpoints.lua not written (add one with spawn.add)");
+            } else {
+                const QString file = QDir(mapDir).filePath(L("spawnpoints.lua"));
+                LuaWriter lw;
+                if (!lw.writeSpawnPoints(doc->world(), file))
+                    throw Error(InternalError, QStringLiteral("Could not write spawnpoints.lua: %1").arg(lw.errorString()));
+                written << nativePath(file);
+                luaWarnings += lw.warnings();
+            }
+        }
+        if (boolParam(p, "objects", true)) {
+            const QString file = QDir(mapDir).filePath(L("objects.lua"));
+            LuaWriter lw;
+            if (!lw.writeWorldObjects(doc->world(), file))
+                throw Error(InternalError, QStringLiteral("Could not write objects.lua: %1").arg(lw.errorString()));
+            written << nativePath(file);
+            luaWarnings += lw.warnings();
+        }
+        if (!thumb.isEmpty()) {
+            const QString target = QDir(mapDir).filePath(L("thumb.png"));
+            QFile::remove(target);
+            if (!QFile::copy(thumb, target))
+                throw Error(InternalError, QStringLiteral("Could not copy thumb.png to %1").arg(nativePath(mapDir)));
+            written << nativePath(target);
+        }
+        if (!pyramidImage.isEmpty()) {
+            const QString target = QDir(mapDir).filePath(L("spawnSelectImagePyramid.zip"));
+            QString error;
+            if (!writeWorldPyramid(doc->world(), pyramidImage, target, &error))
+                throw Error(InternalError, QStringLiteral("Could not create spawnSelectImagePyramid.zip: %1").arg(error));
+            written << nativePath(target);
+        }
+        r.insert(L("luaWarnings"), QJsonArray::fromStringList(luaWarnings));
         LuaWriter writer;
         if (!writer.writeFishingZones(doc->world(), modDir, mapName, false))
             throw Error(InternalError, QStringLiteral("Could not export the fishing zones: %1").arg(writer.errorString()));
@@ -2683,6 +2796,366 @@ void registerMethods(Server *s)
     });
 }
 
+// ---- map export extras: Lua files, BMP <-> TMX, zombie spawn map, pyramid
+
+QByteArray encodeImage(const QImage &image, const QString &path)
+{
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, imageFormatForPath(path).constData()))
+        throw Error(InternalError, QStringLiteral("Could not encode %1").arg(nativePath(path)));
+    return bytes;
+}
+
+FileVersion fileVersion(const QString &path, const QByteArray &after)
+{
+    FileVersion f;
+    f.path = path;
+    QFile file(path);
+    f.existed = file.exists();
+    if (f.existed && file.open(QIODevice::ReadOnly))
+        f.before = file.readAll();
+    f.after = after;
+    return f;
+}
+
+QJsonObject luaFilesJson(World *world)
+{
+    const LuaSettings &ls = world->getLuaSettings();
+    QJsonObject o;
+    o.insert(L("spawnPoints"), nativePath(ls.spawnPointsFile));
+    o.insert(L("objects"), nativePath(ls.worldObjectsFile));
+    o.insert(L("roomTones"), nativePath(ls.roomTonesFile));
+    return o;
+}
+
+void registerExportMethods(Server *s)
+{
+    s->addMethod(L("world.luaFiles"), L("Get or set the Lua files the world writes: spawnPoints (spawnpoints.lua) and objects "
+                                        "(objects.lua) on every world.save, roomTones on lua.write. Empty string turns one off. Undoable."), true,
+                 schemaObject(props({{"spawnPoints", T("string")}, {"objects", T("string")}, {"roomTones", T("string")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        LuaSettings ls = doc->world()->getLuaSettings();
+        auto take = [&](const char *key, QString *field) {
+            if (!p.contains(L(key)))
+                return;
+            *field = optionalAbsolutePath(p, key);
+        };
+        take("spawnPoints", &ls.spawnPointsFile);
+        take("objects", &ls.worldObjectsFile);
+        take("roomTones", &ls.roomTonesFile);
+        if (ls != doc->world()->getLuaSettings()) {
+            if (ctx.dryRun)
+                return dryRunResult(QStringLiteral("Change the world's Lua files"));
+            doc->changeLuaSettings(ls);
+        }
+        return luaFilesJson(doc->world());
+    });
+
+    s->addMethod(L("lua.write"), L("Write spawnpoints.lua, objects.lua or the room tones Lua now, with no dialog. "
+                                   "path defaults to the file set in world.luaFiles."), false,
+                 schemaObject(props({{"kind", T("string", "spawnPoints, objects or roomTones")}, {"path", T("string")}}),
+                              req({"kind"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        World *world = doc->world();
+        const QString kind = stringParam(p, "kind").toLower();
+        const LuaSettings &ls = world->getLuaSettings();
+        QString path = optionalAbsolutePath(p, "path");
+        if (kind == QLatin1String("spawnpoints")) {
+            if (path.isEmpty()) path = ls.spawnPointsFile;
+        } else if (kind == QLatin1String("objects")) {
+            if (path.isEmpty()) path = ls.worldObjectsFile;
+        } else if (kind == QLatin1String("roomtones")) {
+            if (path.isEmpty()) path = ls.roomTonesFile;
+        } else {
+            throw Error(InvalidParams, QStringLiteral("kind must be spawnPoints, objects or roomTones"));
+        }
+        if (path.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("No file: pass path or set it with world.luaFiles"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Write %1 to %2").arg(kind, nativePath(path)));
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        LuaWriter writer;
+        bool done;
+        if (kind == QLatin1String("spawnpoints"))
+            done = writer.writeSpawnPoints(world, path);
+        else if (kind == QLatin1String("objects"))
+            done = writer.writeWorldObjects(world, path);
+        else
+            done = writer.writeRoomTones(world, path);
+        if (!done)
+            throw Error(InternalError, QStringLiteral("Could not write %1: %2").arg(nativePath(path), writer.errorString()));
+        QJsonObject r;
+        r.insert(L("path"), nativePath(path));
+        if (kind == QLatin1String("spawnpoints"))
+            r.insert(L("spawnPoints"), countSpawnPoints(world));
+        r.insert(L("warnings"), QJsonArray::fromStringList(writer.warnings()));
+        return r;
+    });
+
+    s->addMethod(L("bmp.add"), L("Add a world BMP image (BMP To TMX source) at cell x,y. create:true writes a new black "
+                                 "image of w x h cells (and its _veg image). One undo step."), true,
+                 schemaObject(props({{"path", T("string", ".png or .bmp")}, {"x", T("integer", "Cell")}, {"y", T("integer", "Cell")},
+                                     {"create", T("boolean")}, {"w", T("integer", "Cells, with create")},
+                                     {"h", T("integer", "Cells, with create")}}), req({"path", "x", "y"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        World *world = doc->world();
+        const QString path = absolutePath(p, "path");
+        const int x = intParam(p, "x"), y = intParam(p, "y");
+        const int cellSize = world->cellSize();
+        const bool create = boolParam(p, "create", false);
+        QVector<FileVersion> files;
+        int w = 0, h = 0;
+        if (create) {
+            w = intParam(p, "w", 1);
+            h = intParam(p, "h", 1);
+            if (w < 1 || h < 1)
+                throw Error(InvalidParams, QStringLiteral("w and h must be at least 1"));
+            if (QFileInfo::exists(path))
+                throw Error(InvalidParams, QStringLiteral("%1 exists: drop create to add it").arg(nativePath(path)));
+            QImage image(w * cellSize, h * cellSize, QImage::Format_RGB32);
+            image.fill(Qt::black);
+            files << fileVersion(path, encodeImage(image, path));
+            const QString veg = vegetationPath(path);
+            if (!QFileInfo::exists(veg))
+                files << fileVersion(veg, encodeImage(image, veg));
+        } else {
+            QImageReader reader(path);
+            const QSize size = reader.size();
+            if (!size.isValid())
+                throw Error(NotFound, QStringLiteral("Could not read %1").arg(nativePath(path)));
+            if (size.width() % cellSize || size.height() % cellSize)
+                throw Error(InvalidParams, QStringLiteral("Image size %1x%2 is not a multiple of %3")
+                            .arg(size.width()).arg(size.height()).arg(cellSize));
+            w = size.width() / cellSize;
+            h = size.height() / cellSize;
+        }
+        if (x < 0 || y < 0 || x + w > world->width() || y + h > world->height())
+            throw Error(OutOfBounds, QStringLiteral("BMP %1x%2 cells at %3,%4 does not fit the world").arg(w).arg(h).arg(x).arg(y));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Add BMP %1 (%2x%3 cells) at %4,%5").arg(nativePath(path)).arg(w).arg(h).arg(x).arg(y));
+        doc->undoStack()->beginMacro(QStringLiteral("Add BMP"));
+        if (!files.isEmpty())
+            doc->undoStack()->push(new FileContentsCommand(QStringLiteral("Create BMP"), files));
+        doc->insertBMP(world->bmps().size(), new WorldBMP(world, x, y, w, h, path));
+        doc->undoStack()->endMacro();
+        QJsonObject r;
+        r.insert(L("index"), world->bmps().size() - 1);
+        r.insert(L("path"), nativePath(path));
+        r.insert(L("w"), w);
+        r.insert(L("h"), h);
+        return r;
+    });
+
+    s->addMethod(L("bmp.remove"), L("Remove a world BMP image from the world (the file stays). Undoable."), true,
+                 schemaObject(props({{"index", T("integer", "From bmp.list")}}), req({"index"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        const int index = intParam(p, "index");
+        if (index < 0 || index >= doc->world()->bmps().size())
+            throw Error(NotFound, QStringLiteral("No BMP %1").arg(index));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Remove BMP %1").arg(index));
+        doc->removeBMP(doc->world()->bmps().at(index));
+        return ok();
+    });
+
+    s->addMethod(L("bmp.toTmx"), L("BMP To TMX with no dialog: build the .tmx of every cell (or the listed cells) from the world "
+                                   "BMP images, Rules.txt and Blends.txt. assignMaps (default true) links each new .tmx to its cell."), true,
+                 schemaObject(props({{"cells", T("array", "\"all\" (default) or [[x,y],...]")},
+                                     {"exportDir", T("string", "Folder for the .tmx files (default the world's)")},
+                                     {"rulesFile", T("string")}, {"blendsFile", T("string")}, {"mapbaseFile", T("string")},
+                                     {"assignMaps", T("boolean")}, {"updateExisting", T("boolean", "Keep other layers of existing .tmx")},
+                                     {"metadataOnly", T("boolean")}, {"repairUnknownColors", T("boolean")},
+                                     {"warnUnknownColors", T("boolean")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        World *world = doc->world();
+        if (world->bmps().isEmpty())
+            throw Error(InvalidParams, QStringLiteral("The world has no BMP image (use bmp.add)"));
+        bool all = true;
+        const QList<WorldCell*> cells = cellsParam(world, p, "cells", &all);
+        BMPToTMXSettings settings = world->getBMPToTMXSettings();
+        const QString exportDir = optionalAbsolutePath(p, "exportDir");
+        if (!exportDir.isEmpty())
+            settings.exportDir = exportDir;
+        const QString rules = optionalAbsolutePath(p, "rulesFile");
+        if (!rules.isEmpty()) settings.rulesFile = rules;
+        const QString blends = optionalAbsolutePath(p, "blendsFile");
+        if (!blends.isEmpty()) settings.blendsFile = blends;
+        const QString mapbase = optionalAbsolutePath(p, "mapbaseFile");
+        if (!mapbase.isEmpty()) settings.mapbaseFile = mapbase;
+        settings.assignMapsToWorld = boolParam(p, "assignMaps", true);
+        settings.updateExisting = boolParam(p, "updateExisting", settings.updateExisting);
+        settings.metadataOnly = boolParam(p, "metadataOnly", false);
+        settings.repairUnknownColors = boolParam(p, "repairUnknownColors", settings.repairUnknownColors);
+        settings.warnUnknownColors = boolParam(p, "warnUnknownColors", settings.warnUnknownColors);
+        if (settings.exportDir.isEmpty() && !settings.metadataOnly)
+            throw Error(InvalidParams, QStringLiteral("No .tmx folder: pass exportDir"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("BMP To TMX for %1 into %2")
+                                .arg(all ? QStringLiteral("every cell") : QStringLiteral("%1 cell(s)").arg(cells.size()))
+                                .arg(nativePath(settings.exportDir)));
+        if (!settings.exportDir.isEmpty())
+            QDir().mkpath(settings.exportDir);
+        if (settings != world->getBMPToTMXSettings())
+            doc->changeBMPToTMXSettings(settings);
+        const QList<WorldCell*> oldSelection = doc->selectedCells();
+        if (!all)
+            doc->setSelectedCells(cells);
+        const QDateTime start = QDateTime::currentDateTime().addSecs(-1);
+        QList<ClosedDialog> closed;
+        bool done = false;
+        runWithoutDialogs([&]() {
+            done = BMPToTMX::instance()->generateWorld(doc, all ? BMPToTMX::GenerateAll : BMPToTMX::GenerateSelected);
+        }, &closed);
+        if (!all)
+            doc->setSelectedCells(oldSelection);
+        if (!done)
+            throw Error(InternalError, QStringLiteral("BMP To TMX failed: %1 %2")
+                        .arg(BMPToTMX::instance()->errorString(), closedText(closed)));
+        QJsonObject r;
+        r.insert(L("files"), QJsonArray::fromStringList(settings.exportDir.isEmpty() ? QStringList()
+                                                        : filesWrittenSince(settings.exportDir, start)));
+        if (!closed.isEmpty())
+            r.insert(L("warnings"), closedJson(closed));
+        return r;
+    });
+
+    s->addMethod(L("tmx.toBmp"), L("TMX To BMP with no dialog: rewrite the world BMP images from the cells' .tmx."), true,
+                 schemaObject(props({{"cells", T("array", "\"all\" (default) or [[x,y],...]")},
+                                     {"main", T("boolean", "Ground image (default true)")},
+                                     {"vegetation", T("boolean", "Vegetation image (default true)")},
+                                     {"buildings", T("boolean", "Buildings image (default false)")},
+                                     {"buildingsFile", T("string")}})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        World *world = doc->world();
+        bool all = true;
+        const QList<WorldCell*> cells = cellsParam(world, p, "cells", &all);
+        TMXToBMPSettings settings = world->getTMXToBMPSettings();
+        settings.doMain = boolParam(p, "main", true);
+        settings.doVegetation = boolParam(p, "vegetation", true);
+        settings.doBuildings = boolParam(p, "buildings", false);
+        const QString bldg = optionalAbsolutePath(p, "buildingsFile");
+        if (!bldg.isEmpty())
+            settings.buildingsFile = bldg;
+        if (settings.doBuildings && settings.buildingsFile.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("buildings:true needs buildingsFile"));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("TMX To BMP for %1").arg(all ? QStringLiteral("every cell")
+                                                                         : QStringLiteral("%1 cell(s)").arg(cells.size())));
+        if (settings != world->getTMXToBMPSettings())
+            doc->changeTMXToBMPSettings(settings);
+        if (!TMXToBMP::hasInstance())
+            new TMXToBMP();
+        const QList<WorldCell*> oldSelection = doc->selectedCells();
+        if (!all)
+            doc->setSelectedCells(cells);
+        QList<ClosedDialog> closed;
+        bool done = false;
+        runWithoutDialogs([&]() {
+            done = TMXToBMP::instance().generateWorld(doc, all ? TMXToBMP::GenerateAll : TMXToBMP::GenerateSelected);
+        }, &closed);
+        if (!all)
+            doc->setSelectedCells(oldSelection);
+        if (!done)
+            throw Error(InternalError, QStringLiteral("TMX To BMP failed: %1 %2")
+                        .arg(TMXToBMP::instance().errorString(), closedText(closed)));
+        QJsonObject r = ok();
+        if (!closed.isEmpty())
+            r.insert(L("warnings"), closedJson(closed));
+        return r;
+    });
+
+    s->addMethod(L("spawnmap.paint"), L("Paint zombie density on the world's zombie spawn map (one pixel per chunk; 0 = none, "
+                                        "255 = most). Rect in cell squares inside cell, or the whole cell. Creates the image "
+                                        "if missing (pass path the first time). Undoable."), true,
+                 schemaObject(props({{"cell", T("array", "[x,y]")}, {"x", T("integer")}, {"y", T("integer")},
+                                     {"w", T("integer")}, {"h", T("integer")},
+                                     {"value", T("integer", "0-255")}, {"path", T("string", "Spawn map image; default the world's")}}),
+                              req({"cell", "value"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        World *world = doc->world();
+        const QPoint cellPos = cellParam(p);
+        requireCell(world, cellPos);
+        const int value = intParam(p, "value");
+        if (value < 0 || value > 255)
+            throw Error(InvalidParams, QStringLiteral("value must be 0-255"));
+        GenerateLotsSettings gls = world->getGenerateLotsSettings();
+        QString path = optionalAbsolutePath(p, "path");
+        if (path.isEmpty())
+            path = gls.zombieSpawnMap;
+        if (path.isEmpty())
+            throw Error(InvalidParams, QStringLiteral("The world has no zombie spawn map: pass path"));
+        const int perCell = world->geometry().chunksPerCell;
+        const int chunk = world->cellSize() / perCell;
+        QImage image;
+        if (QFileInfo::exists(path)) {
+            image = QImage(path).convertToFormat(QImage::Format_RGB32);
+            if (image.isNull())
+                throw Error(InternalError, QStringLiteral("Could not read %1").arg(nativePath(path)));
+        } else {
+            image = QImage(world->width() * perCell, world->height() * perCell, QImage::Format_RGB32);
+            image.fill(Qt::black);
+        }
+        if (image.width() < world->width() * perCell || image.height() < world->height() * perCell)
+            throw Error(InvalidParams, QStringLiteral("Spawn map is %1x%2, the world needs %3x%4")
+                        .arg(image.width()).arg(image.height()).arg(world->width() * perCell).arg(world->height() * perCell));
+        QRect squares(0, 0, world->cellSize(), world->cellSize());
+        if (p.contains(L("x")) || p.contains(L("w")))
+            squares = QRect(intParam(p, "x", 0), intParam(p, "y", 0), intParam(p, "w", 1), intParam(p, "h", 1))
+                    & QRect(0, 0, world->cellSize(), world->cellSize());
+        if (squares.isEmpty())
+            throw Error(OutOfBounds, QStringLiteral("Rect is outside the cell"));
+        const QRect chunks(QPoint(squares.left() / chunk, squares.top() / chunk),
+                           QPoint(squares.right() / chunk, squares.bottom() / chunk));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Paint %1 chunk(s) with %2").arg(chunks.width() * chunks.height()).arg(value));
+        const QRgb rgb = qRgb(value, value, value);
+        for (int cy = chunks.top(); cy <= chunks.bottom(); ++cy)
+            for (int cx = chunks.left(); cx <= chunks.right(); ++cx)
+                image.setPixel(cellPos.x() * perCell + cx, cellPos.y() * perCell + cy, rgb);
+        doc->undoStack()->beginMacro(QStringLiteral("Paint Zombie Spawn Map"));
+        doc->undoStack()->push(new FileContentsCommand(QStringLiteral("Paint Zombie Spawn Map"),
+                                                       {fileVersion(path, encodeImage(image, path))}));
+        if (gls.zombieSpawnMap != path) {
+            gls.zombieSpawnMap = path;
+            doc->changeGenerateLotsSettings(gls);
+        }
+        doc->undoStack()->endMacro();
+        QJsonObject r;
+        r.insert(L("path"), nativePath(path));
+        r.insert(L("chunks"), chunks.width() * chunks.height());
+        return r;
+    });
+
+    s->addMethod(L("worldmap.pyramid"), L("Create an image pyramid .zip (spawnSelectImagePyramid.zip or the in-game map) from a PNG "
+                                          "of the whole world, e.g. from world.createImage."), false,
+                 schemaObject(props({{"image", T("string", ".png of the whole world")}, {"path", T("string", "Output .zip")}}),
+                              req({"image", "path"})),
+                 [](const QJsonObject &p, Context &ctx) -> QJsonValue {
+        WorldDocument *doc = requireWorld();
+        const QString image = absolutePath(p, "image");
+        const QString path = absolutePath(p, "path");
+        if (!QFileInfo::exists(image))
+            throw Error(NotFound, QStringLiteral("Image not found: %1").arg(nativePath(image)));
+        if (ctx.dryRun)
+            return dryRunResult(QStringLiteral("Pyramid of %1 -> %2").arg(nativePath(image), nativePath(path)));
+        QString error;
+        if (!writeWorldPyramid(doc->world(), image, path, &error))
+            throw Error(InternalError, QStringLiteral("Could not create the pyramid: %1").arg(error));
+        QJsonObject r;
+        r.insert(L("path"), nativePath(path));
+        return r;
+    });
+}
+
 } // namespace
 
 PzBridge::Server *startWorldEdBridge(MainWindow *window)
@@ -2707,6 +3180,7 @@ PzBridge::Server *startWorldEdBridge(MainWindow *window)
         return o;
     });
     registerMethods(server);
+    registerExportMethods(server);
     PzBridge::registerWorldEdPathMethods(server, []() {
         QStringList files;
         for (Document *doc : DocumentManager::instance()->documents()) {

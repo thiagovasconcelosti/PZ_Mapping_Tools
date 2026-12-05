@@ -53,7 +53,7 @@ def wait_port(port, timeout, proc=None):
     return False
 
 
-def steps_for(editor, tile):
+def steps_for(editor, tile, out="."):
     if editor == "tilezed":
         return [("doc.new", {"width": 32, "height": 32}, True),
                 ("tile.fill", {"layer": "0_Floor", "x": 4, "y": 4, "w": 8, "h": 8, "tile": tile}, False),
@@ -63,8 +63,27 @@ def steps_for(editor, tile):
                                "tile": RELOAD_SHEET + "_0"}, False),
                 ("view.capture", {}, True)]
     if editor == "buildinged":
-        return [("building.new", {"width": 8, "height": 6}, False), ("view.capture", {}, False)]
-    return [("view.capture", {}, False)]
+        return [("building.new", {"width": 8, "height": 6}, False),
+                ("room.create", {"name": "Smoke", "internalName": "bedroom"}, False),
+                ("room.paint", {"room": "bedroom", "x": 1, "y": 1, "w": 4, "h": 3}, False),
+                ("door.add", {"x": 2, "y": 4, "dir": "N"}, False),
+                ("tiles.categories", {}, False),
+                ("view.capture", {}, False)]
+    work = os.path.abspath(os.path.join(out, "worlded_work"))
+    return [("world.new", {"path": os.path.join(work, "smoke.pzw"), "width": 2, "height": 2,
+                           "gridFormat": "native-256", "overwrite": True}, False),
+            ("bmp.add", {"path": os.path.join(work, "smoke_bmp.png"), "x": 0, "y": 0,
+                         "create": True, "w": 1, "h": 1}, False),
+            ("spawn.add", {"cell": [0, 0], "x": 10, "y": 10}, False),
+            ("zone.add", {"cell": [0, 0], "type": "TownZone", "x": 0, "y": 0, "w": 64, "h": 64}, False),
+            ("world.luaFiles", {"spawnPoints": os.path.join(work, "spawnpoints.lua"),
+                                "objects": os.path.join(work, "objects.lua")}, False),
+            ("lua.write", {"kind": "spawnPoints"}, False),
+            ("lua.write", {"kind": "objects"}, False),
+            ("spawnmap.paint", {"cell": [0, 0], "value": 128,
+                                "path": os.path.join(work, "spawnmap.png")}, False),
+            ("world.save", {}, False),
+            ("view.capture", {}, False)]
 
 
 def run(editor, command, out, port=None, wait=120.0, tolerant=False, tile=ST, env=None, log=print):
@@ -107,7 +126,7 @@ def run(editor, command, out, port=None, wait=120.0, tolerant=False, tile=ST, en
                 json.dump(methods, f, ensure_ascii=False, indent=1)
             log(f"{editor}: {len(methods.get('methods', []))} métodos")
             names = {m.get("name") for m in methods.get("methods", [])}
-            for method, params, required in steps_for(editor, tile):
+            for method, params, required in steps_for(editor, tile, out):
                 step = {"method": method, "required": required}
                 uses_reload = str(params.get("tile", "")).startswith(RELOAD_SHEET)
                 if method not in names or (uses_reload and "tiles.reload" not in names):
